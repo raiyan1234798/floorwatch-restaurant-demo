@@ -6,16 +6,18 @@ const $ = s => document.querySelector(s);
 // The clock starts at the real time of day. Outside 11 AM to 10:45 PM it opens on an evening service instead.
 const D = new Date(), secs = D.getHours() * 3600 + D.getMinutes() * 60 + D.getSeconds(), sim = Sim.open(secs > 39600 && secs < 81900 ? secs : 19.75 * 3600);
 const ICON = {
+  today: '<path d="M3 10.500 11 3l8 7.500V19h-5.500v-5h-5v5H3z"/>',
   live: '<path d="M3 4h6v7H3zM13 4h6v4h-6zM13 12h6v6h-6zM3 15h6v3H3z"/>', cameras: '<path d="M3 6h11v9H3zM14 9l5-3v9l-5-3"/>', tables: '<circle cx="11" cy="11" r="8"/><path d="M11 6v5l3.5 2"/>',
   staff: '<circle cx="8" cy="7" r="3"/><path d="M2.5 18c0-3.500 2.500-5.500 5.500-5.500s5.500 2 5.500 5.500M14 4.500a3 3 0 0 1 0 5M16 13c2 .6 3.500 2.400 3.500 5"/>', alerts: '<path d="M5 15V10a6 6 0 0 1 12 0v5l2 2H3zM9 20h4"/>',
   captain: '<path d="M5 3h12v17H5zM8 8h6M8 12h6M8 16h3"/>', kitchen: '<path d="M6 13a4 4 0 1 1 1-7.8 4.500 4.500 0 0 1 8 0A4 4 0 1 1 16 13v6H6zM6 16h10"/>', billing: '<path d="M5 2.500v17l2.500-1.500 2 1.500 2-1.500 2 1.500 2.500-1.500v-14zM8 8h6M8 12h6"/>', bookings: '<path d="M3 5h16v14H3zM3 10h16M7 3v4M15 3v4"/>',
   menu: '<path d="M11 6C9 4 6 4 3 4v13c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM11 6v13"/>', stock: '<path d="m11 2.500 8 4v9l-8 4-8-4v-9zM3 6.500l8 4 8-4M11 10.500v9"/>', bills: '<path d="M3 6h16v11H3zM3 10h16M6 14h4"/>', payroll: '<circle cx="11" cy="7" r="3.500"/><path d="M4 19c0-4 3-6 7-6s7 2 7 6"/>', accounts: '<path d="M3 18h16M5 15l4-5 3 3 6-8"/>',
   more: '<path d="M4 6h14M4 11h14M4 16h14"/>', insights: '<path d="M4 18v-6M9 18V7M14 18v-8M19 18V4"/>', access: '<circle cx="7.500" cy="14" r="4"/><path d="M10.500 11 18 3.500M15 6.500l3 3"/>',
 };
-const VIEWS = { live: 'Floor', cameras: 'Cameras', tables: 'Tables', staff: 'Staff', alerts: 'Alerts', captain: 'Captain pad', kitchen: 'Kitchen', billing: 'Petpooja bills', bookings: 'Bookings', menu: 'Menu', stock: 'Stock', bills: 'Bills to pay', payroll: 'Payroll', accounts: 'Accounts', insights: 'Insights', access: 'Access' };
-const GROUPS = { Live: ['live', 'cameras', 'tables', 'staff', 'alerts'], Service: ['captain', 'kitchen', 'billing', 'bookings'], Office: ['menu', 'stock', 'bills', 'payroll', 'accounts'], Owner: ['insights', 'access'] }, MAIN = ['live', 'cameras', 'tables', 'alerts'];
+const VIEWS = { today: 'Today', live: '3D floor', cameras: 'Cameras', tables: 'Tables', staff: 'Staff', alerts: 'Alerts', captain: 'Captain pad', kitchen: 'Kitchen', billing: 'Petpooja bills', bookings: 'Bookings', menu: 'Menu', stock: 'Stock', bills: 'Bills to pay', payroll: 'Payroll', accounts: 'Accounts', insights: 'Insights', access: 'Access' };
+// Six sections; each opens its pages as tabs
+const GROUPS = { today: ['Today', ['today']], live: ['Floor', ['live', 'cameras', 'tables', 'staff']], captain: ['Orders', ['captain', 'kitchen', 'billing', 'bookings']], accounts: ['Office', ['bills', 'stock', 'payroll', 'accounts', 'menu', 'insights']], alerts: ['Alerts', ['alerts']], access: ['Access', ['access']] };
 const allow = list => Object.fromEntries(Object.keys(VIEWS).map(k => [k, list.includes(k)]));
-const perms = { owner: allow(Object.keys(VIEWS)), manager: allow(['live', 'cameras', 'tables', 'staff', 'alerts', 'captain', 'kitchen', 'billing', 'bookings', 'menu', 'stock', 'bills']), captain: allow(['live', 'tables', 'alerts', 'captain', 'kitchen', 'bookings']), waiter: allow(['tables', 'alerts']) };
+const perms = { owner: allow(Object.keys(VIEWS)), manager: allow(['today', 'live', 'cameras', 'tables', 'staff', 'alerts', 'captain', 'kitchen', 'billing', 'bookings', 'menu', 'stock', 'bills']), captain: allow(['today', 'live', 'tables', 'alerts', 'captain', 'kitchen', 'bookings']), waiter: allow(['tables', 'alerts']) };
 const FLOORS = { floor: 'Restaurant', office: 'Management', building: 'Whole building' };
 const KINDS = { idle: 'Staff idle too long', wait: 'Table waiting for a menu', food: 'Food is late', stay: 'Table seated past the limit', menu: 'Menu given', served: 'Food served', order: 'Order entered in Petpooja' };
 const push = { idle: true, wait: true, food: true, stay: true, menu: true, served: true, order: false };
@@ -71,6 +73,17 @@ function renderLive() {
 }
 
 const PAGES = {
+  today() {
+    const h = Math.floor(sim.t / 3600) % 24, occ = sim.tables.filter(T => sim.occupied(T)), list = [
+      ...(can('staff') ? crew().filter(s => s.state === 'idle' && s.flag).map(s => ({ lv: 'crit', t: `${s.name} is standing idle`, p: `No task for ${mins(idleFor(s))}`, at: `data-nudge="${s.id}"`, l: 'Nudge' })) : []),
+      ...occ.filter(T => T.stage === 'seated' && seatedFor(T) > 120).map(T => ({ lv: 'warn', t: `Table ${T.id} is waiting for a menu`, p: `Seated ${mins(seatedFor(T))} ago`, at: `data-table="${T.id}"`, l: 'View' })),
+      ...occ.filter(over).map(T => ({ lv: 'warn', t: `Table ${T.id} is past the time limit`, p: `Seated ${mins(seatedFor(T))}. ${STAGE_TEXT[T.stage]}`, at: `data-table="${T.id}"`, l: 'View' })),
+      ...office.todo().filter(x => can(x.view)).map(x => ({ ...x, at: `data-act="${x.act}"` }))];
+    const go = [['captain', 'Take an order', 'Pick a table and dishes'], ['bookings', 'Seat a booking', 'Guests with a reservation'], ['cameras', 'Watch the cameras', 'Four live views'], ['bills', 'Pay a bill', 'Rent, samosas, gas'], ['payroll', 'Check salaries', 'Attendance and payslips'], ['accounts', 'See the profit', 'Sales minus spending'], ['kitchen', 'Kitchen orders', 'What is cooking now'], ['tables', 'Table timers', 'Who has sat too long']].filter(x => can(x[0])).slice(0, 6);
+    return `<h1>Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}</h1><p class="sub">${crew().filter(s => s.state === 'working').length} of 5 floor staff are working and ${occ.length} of 12 tables are seated${can('billing') ? `. ${rs(sim.stats.sales)} sold since ${clock(sim.began)}` : ''}.</p>
+    <div class="panel"><h2>${list.length ? `${list.length} thing${list.length > 1 ? 's' : ''} need${list.length > 1 ? '' : 's'} you` : 'Nothing needs you right now'}</h2>${list.length ? list.slice(0, 7).map(x => `<div class="todo ${x.lv}"><span><b>${x.t}</b><small>${x.p}</small></span><button class="btn" ${x.at}>${x.l}</button></div>`).join('') : '<p style="margin:0">Staff, tables, stock and bills are all in order. New items appear here by themselves.</p>'}</div>
+    <h2 class="do">What do you want to do?</h2><div class="tiles">${go.map(([k, t, p]) => `<button data-view="${k}"><svg viewBox="0 0 22 22" aria-hidden="true">${ICON[k]}</svg><span><b>${t}</b><small>${p}</small></span></button>`).join('')}</div>`;
+  },
   ...office.pages,
   tables() {
     const mine = ui.role === 'waiter', list = sim.tables.filter(T => !mine || me().section.includes(T.id)), max = Math.max(100, sim.rules.stay + 15) * 60, at = s => Math.min(100, s / max * 100);
@@ -126,13 +139,15 @@ function renderFeeds() {
   if (!scene || ui.view !== 'cameras') return morph($('#feeds'), '');
   morph($('#feeds'), scene.feedRects().map(f => `<button class="feed" data-feed="${f.i}" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px"><b>${CAMS[f.i].name}</b><span>${scene.solo == null ? `Simulated, ${clock(sim.t)}` : 'Back to all cameras'}</span></button>`).join(''));
 }
+const last4 = {}; // last page used in each section
 function render() {
   const live = ui.view === 'live' || ui.view === 'cameras';
   $('#clock').textContent = ui.speed === 1 && !tour.on ? clock(sim.t).replace(' ', `:${String(Math.floor(sim.t % 60)).padStart(2, '0')} `) : clock(sim.t);
   const open = sim.alerts.filter(a => visible(a) && a.level !== 'info' && !a.resolved).length;
-  const btn = (k, main) => { const n = k === 'alerts' ? open : ui.role === 'waiter' ? 0 : office.badge(k); return `<button data-view="${k}" class="${main ? 'main' : ''}" ${ui.view === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 22 22" aria-hidden="true">${ICON[k]}</svg><span>${VIEWS[k]}</span>${n ? `<i>${n}</i>` : ''}</button>`; };
-  const seen = Object.keys(VIEWS).filter(k => can(k) && (k !== 'access' || ui.role === 'owner')), top = seen.length < 6 ? seen : seen.filter(k => MAIN.includes(k));
-  morph($('#nav'), Object.entries(GROUPS).map(([g, l]) => { const v = l.filter(k => seen.includes(k)); return v.length ? `<h2>${g}</h2>${v.map(k => btn(k, top.includes(k))).join('')}` : ''; }).join('') + (top.length < seen.length ? `<button data-more class="main more"><svg viewBox="0 0 22 22" aria-hidden="true">${ICON.more}</svg><span>${ui.more ? 'Close' : 'More'}</span></button>` : ''));
+  const num = k => (k === 'alerts' ? open : ui.role === 'waiter' ? 0 : office.badge(k)), dot = n => (n ? `<i>${n}</i>` : ''), seen = k => can(k) && (k !== 'access' || ui.role === 'owner');
+  const groups = Object.entries(GROUPS).map(([icon, [name, l]]) => ({ icon, name, l: l.filter(seen) })).filter(g => g.l.length), cur = groups.find(g => g.l.includes(ui.view)); if (cur) last4[cur.name] = ui.view;
+  morph($('#nav'), groups.map(g => `<button data-view="${g.l.includes(last4[g.name]) ? last4[g.name] : g.l[0]}" ${g === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 22 22" aria-hidden="true">${ICON[g.icon]}</svg><span>${g.name}</span>${dot(g.l.reduce((a, k) => a + num(k), 0))}</button>`).join(''));
+  $('#tabs').hidden = !cur || cur.l.length < 2; if (cur) morph($('#tabs'), cur.l.map(k => `<button data-view="${k}" ${ui.view === k ? 'aria-current="page"' : ''}>${VIEWS[k]}${dot(num(k))}</button>`).join(''));
   if (ui.view === 'live') morph($('#floors'), ['owner', 'manager'].includes(ui.role) ? Object.entries(FLOORS).map(([k, l]) => `<button data-floor="${k}" aria-pressed="${ui.floor === k}">${l}</button>`).join('') : '');
   if (live) { renderLive(); renderFeeds(); } else morph($('#page'), PAGES[ui.view]());
   renderSheet();
@@ -141,11 +156,10 @@ function go(view) {
   if (!can(view)) view = Object.keys(VIEWS).find(can) || 'alerts';
   const changed = ui.view !== view; ui.view = view; const live = view === 'live' || view === 'cameras';
   $('#live').hidden = !live; $('#page').hidden = live; const st = $('#stage'); st.classList.toggle('cctv', view === 'cameras'); st.classList.remove('solo');
-  $('#nav').classList.remove('open'); ui.more = false;
   if (!['owner', 'manager'].includes(ui.role)) ui.floor = 'floor'; st.classList.toggle('upstairs', ui.floor !== 'floor');
   if (scene) { scene.solo = null; scene.setMode(view === 'cameras' ? 'cctv' : ui.floor); if (live) scene.resize(); }
   if (view === 'cameras') $('#intro').hidden = true;
-  if (changed) $('#main').scrollTop = 0; render();
+  if (changed) $('#main').scrollTop = 0; render(); if (changed) $('#tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 function controls() {
   $('#pause').innerHTML = ui.paused ? '<svg viewBox="0 0 16 16"><path d="M4 2v12l10-6z" fill="currentColor"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M3 2h3.500v12H3zM9.500 2H13v12H9.500z" fill="currentColor"/></svg>';
@@ -161,7 +175,7 @@ function setRole(r) { ui.role = r; $('#role').value = r; ui.sheet = null; go(r =
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.act) { office.act(d.act); return render(); }
-  if (d.floor) { ui.floor = d.floor; ui.sheet = null; return go('live'); } if ('more' in d) { ui.more = $('#nav').classList.toggle('open'); return render(); }
+  if (d.floor) { ui.floor = d.floor; ui.sheet = null; return go('live'); }
   if (d.view) { ui.sheet = null; go(d.view); } else if (d.table) open({ table: +d.table }); else if (d.staff) open({ staff: d.staff });
   else if (d.nudge) { sim.nudge(d.nudge); render(); } else if (d.break) { sim.setBreak(d.break, !sim.person(d.break).onBreak); render(); }
   else if ('close' in d) { ui.sheet = null; renderSheet(); } else if (d.filter) { ui.filter = d.filter; render(); } else if (d.day) { ui.day = d.day; render(); }
@@ -200,6 +214,7 @@ const tour = {
     { t: 'One tap gets them moving', p: 'A nudge goes to Karthik’s phone. Watch Karthik leave the station and head for a table. The alert closes by itself.', in() { sim.nudge('karthik'); }, until: () => sim.person('karthik').state === 'working', speed: 8, ms: 7500 },
     { t: 'The same cameras, now doing the watching', p: 'Your existing CCTV feeds, with each staff member marked as working or idle. Tap a feed to enlarge it.', in() { go('cameras'); }, ms: 8500 },
     { t: 'How long has each table been seated?', p: 'Every table on one timeline, with menu, order and food marked. Anything past your limit turns red.', in() { go('tables'); }, ms: 8000 },
+    { t: 'One page tells you what to do', p: 'Idle staff, slow tables, low stock and overdue bills in one short list. Each has a button that fixes it.', in() { go('today'); }, ms: 8000 },
     { t: 'Upstairs is your whole office', p: 'Store room, purchases, payroll, accounts and the camera room. Tap any room to open its work.', in() { ui.floor = 'office'; go('live'); scene?.home(); }, ms: 9000 },
     { t: 'Every bill in one list', p: 'Rent, samosas, vegetables, gas and electricity, with due dates. Overdue bills are marked so nothing is missed.', in() { ui.floor = 'floor'; go('bills'); }, ms: 8000 },
     { t: 'Payroll from real attendance', p: 'Days worked, overtime, advances and deductions add up to each salary. Tap a day to correct it, then print the payslip.', in() { go('payroll'); }, ms: 8500 },
@@ -239,8 +254,8 @@ function placeRooms(text) {
 function placeTags(text) {
   placeRooms(text); if (ui.floor !== 'floor') return;
   const put = (e, x, y, z) => { const [a, b] = scene.project(x, y, z); e.style.transform = `translate(${a.toFixed(1)}px,${b.toFixed(1)}px) translate(-50%,-100%)`; };
-  for (const T of sim.tables) { const e = tag(`t${T.id}`, ['table', T.id]); if (text) { const c = `tag ${tone(T)}`; if (e.className !== c) e.className = c; const h = `<b>T${T.id}</b>${sim.occupied(T) ? mins(seatedFor(T)) : T.stage === 'dirty' ? 'Cleaning' : 'Free'}`; if (e._h !== h) e.innerHTML = e._h = h; } put(e, T.x, 1.15, T.z); }
-  for (const s of crew()) { const e = tag(s.id, ['staff', s.id]), bad = s.state === 'idle' && s.flag; if (text) { e.className = `tag who ${bad ? 'idle' : s.state === 'idle' ? 'rest' : ''}`; e.textContent = bad ? `${s.name}, idle ${mins(idleFor(s))}` : s.name; } put(e, s.x, bad ? 2.5 : 2.1, s.z); }
+  for (const T of sim.tables) { const e = tag(`t${T.id}`, ['table', T.id]); if (text) { const c = `tag ${tone(T)} ${sim.occupied(T) ? '' : 'mini'}`; if (e.className !== c) e.className = c; const h = `<b>T${T.id}</b>${sim.occupied(T) ? mins(seatedFor(T)) : ''}`; if (e._h !== h) e.innerHTML = e._h = h; } put(e, T.x, 1.15, T.z); }
+  for (const s of crew()) { const e = tag(s.id, ['staff', s.id]), bad = s.state === 'idle' && s.flag; if (text) { e.hidden = !bad && s.state !== 'idle' && !(ui.sheet?.staff === s.id); e.className = `tag who ${bad ? 'idle' : s.state === 'idle' ? 'rest' : ''}`; e.textContent = bad ? `${s.name}, idle ${mins(idleFor(s))}` : s.name; } put(e, s.x, bad ? 2.5 : 2.1, s.z); }
 }
 let last = performance.now(), uiAt = 0;
 function frame(now) {

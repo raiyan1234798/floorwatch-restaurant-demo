@@ -4,6 +4,7 @@ An interactive demo of a complete restaurant management system, built around a l
 
 Everything is simulated sample data. No real cameras, people, payments or Petpooja account are connected.
 
+- **Today:** a short list of what needs attention, each with a one-tap fix
 - **Live:** 3D floor in real time, four simulated CCTV feeds, table timers, staff activity, alerts
 - **Service:** captain order pad, kitchen tickets, Petpooja bills with GST, bookings
 - **Office:** menu and recipe cost, stock, bills to pay, payroll with attendance, accounts

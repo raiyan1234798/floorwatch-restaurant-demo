@@ -121,6 +121,7 @@ export function createOffice(sim, env) {
     pages, sheets, act(s) { const i = s.indexOf(':'); acts[i < 0 ? s : s.slice(0, i)]?.(i < 0 ? undefined : s.slice(i + 1)); save(); },
     dish(n, on) { sim.menu.find(m => m.name === n).on = on; db.off = sim.menu.filter(m => !m.on).map(m => m.name); if (!on) delete ui.cart[n]; save(); }, cash(v) { ui.cash = v; },
     room(id) { const b = id === 'owner' || id === 'accounts' ? books() : null; return { owner: () => `${rs(b.profit)} profit this month`, accounts: () => `${rs(sum(PEOPLE, p => pay(p[0]).net))} salaries`, staff: () => `${PEOPLE.filter(p => db.att[p[0]][TODAY - 1] !== 'A').length} of ${PEOPLE.length} present`, store: () => `${low().length} item${low().length === 1 ? '' : 's'} low`, bills: () => `${rs(sum(due(), x => x.amount))} to pay`, cctv: () => '4 cameras on' }[id](); },
+    todo: () => [...due().filter(b => b.due < TODAY).map(b => ({ view: 'bills', lv: 'warn', t: `${esc(b.vendor)} bill is overdue`, p: `${rs(b.amount)}, was due ${day(b.due)}`, act: `paybill:${b.id}`, l: 'Mark paid' })), ...low().map(s => ({ view: 'stock', lv: 'warn', t: `${s[1]} is running low`, p: `${left(s[0]).toFixed(1)} ${s[2]} left`, act: `buy:${s[0]}`, l: `Buy ${Math.ceil(s[4] * 2)} ${s[2]}` }))],
     badge(v) { return v === 'stock' ? low().length : v === 'bills' ? due().filter(b => b.due < TODAY).length : v === 'kitchen' ? sim.tables.filter(T => T.stage === 'ordered').length : 0; },
   };
 }
