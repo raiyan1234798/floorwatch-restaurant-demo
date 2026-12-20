@@ -1,0 +1,5 @@
+.DS_Store
+.autoclaw/
+.agent/
+.claude/
+node_modules/
