@@ -10,13 +10,13 @@ const C = { wall: '#f3f5f0', green: '#2b5f49', wood: '#9a6037', woodDark: '#5f3a
 export const TABLE_COLOR = { free: '#aab5ad', ok: '#1f8a5f', wait: '#e9a713', over: '#c2311d' };
 export const CAMS = [
   { name: 'Entrance and billing', pos: [3.4, 3.2, -1.6], look: [8.3, 0.4, 3.6] },
-  { name: 'Dining, front', pos: [-9.6, 3.2, 6.7], look: [-1.5, 0.2, 1.2] },
-  { name: 'Dining, rear', pos: [7.4, 3.2, -4.4], look: [-2.5, 0.1, 1.2] },
-  { name: 'Kitchen and pass', pos: [0.8, 3.2, -2.9], look: [-4.3, 0.7, -5.9] },
+  { name: 'Dining front', pos: [-9.6, 3.2, 6.7], look: [-1.5, 0.2, 1.2] },
+  { name: 'Dining back', pos: [7.4, 3.2, -4.4], look: [-2.5, 0.1, 1.2] },
+  { name: 'Kitchen', pos: [0.8, 3.2, -2.9], look: [-4.3, 0.7, -5.9] },
 ];
 export const ROOMS = [
-  { id: 'owner', name: "Owner's office", view: 'insights', x: 6.6, z: 3.4 }, { id: 'accounts', name: 'Accounts and payroll', view: 'payroll', x: -0.5, z: 3.4 }, { id: 'staff', name: 'Staff room', view: 'staff', x: -7.2, z: 3.4 },
-  { id: 'store', name: 'Store room', view: 'stock', x: -6.6, z: -3.6 }, { id: 'bills', name: 'Purchases and bills', view: 'bills', x: 0.6, z: -3.6 }, { id: 'cctv', name: 'Camera room', view: 'cameras', x: 6.9, z: -3.6 },
+  { id: 'owner', name: "Owner's office", view: 'insights', x: 6.6, z: 3.4 }, { id: 'accounts', name: 'Salary and accounts', view: 'payroll', x: -0.5, z: 3.4 }, { id: 'staff', name: 'Staff room', view: 'staff', x: -7.2, z: 3.4 },
+  { id: 'store', name: 'Store room', view: 'stock', x: -6.6, z: -3.6 }, { id: 'bills', name: 'Bills to pay', view: 'bills', x: 0.6, z: -3.6 }, { id: 'cctv', name: 'Camera room', view: 'cameras', x: 6.9, z: -3.6 },
 ];
 const CAST = { arjun: 'captain_m', meena: 'captain_f', karthik: 'waiter_m', divya: 'waiter_f', selvam: 'cleaner', ravi: 'chef_m', latha: 'chef_f', nisha: 'billing' }, GUESTS = ['guest_a', 'guest_c', 'guest_b', 'guest_d', 'guest_e'];
 // People who work upstairs. They are part of the scene only, not the floor simulation.
@@ -83,7 +83,7 @@ export class FloorScene {
     this.box(4.6, 0.9, 0.5, 4.4, 0.45, -5, C.wood); this.box(4.7, 0.05, 0.6, 4.4, 0.92, -5, C.woodDark); for (let i = 0; i < 4; i++) { this.put('jug_01', 2.6 + i * 0.35, 0.95, -5, i); for (let k = 0; k < 5; k++) this.mesh(G.plate, mat('#ffffff', 0.3), 4.6 + i * 0.4, 0.95 + k * 0.02, -5, g); }
     this.board(3.2, 1.35, 900, (x, W, H) => { x.fillStyle = '#20302a'; x.fillRect(0, 0, W, H); x.strokeStyle = '#8a5a35'; x.lineWidth = 22; x.strokeRect(0, 0, W, H); x.fillStyle = '#f4e3b5'; x.font = '600 46px "Anek Latin",sans-serif'; x.fillText("Today's menu", 48, 76); x.font = '30px "Anek Latin",sans-serif'; x.fillStyle = '#fff'; this.sim.menu.slice(0, 12).forEach((m, i) => { const c = i % 2 * 420 + 48, y = 130 + Math.floor(i / 2) * 41; x.fillText(m.name.replace(', 2 pieces', ''), c, y); x.fillText('₹' + m.rate, c + 310, y); }); }, 4.4, 1.85, -6.98, 0, g);
     this.put('wall_clock', 7.6, 2, -6.98, 0, 1.6); this.put('korean_fire_extinguisher_01', 1.5, 0, -6.6);
-    // billing counter with Petpooja terminal, snack counter with samosas
+    // billing counter with the till, snack counter with samosas
     this.box(0.65, 1.02, 2.8, 8.7, 0.51, 0.1, C.wood); this.box(0.8, 0.05, 2.95, 8.7, 1.04, 0.1, C.woodDark); this.put('CashRegister_01', 8.7, 1.06, 0.1, Math.PI / 2, 0.85);
     this.box(0.75, 0.85, 1.9, 9.2, 0.42, 3.3, C.green); const glass = new THREE.MeshPhysicalMaterial({ color: '#dff2ee', transparent: true, opacity: 0.22, roughness: 0.05 }); this.box(0.7, 0.5, 1.85, 9.2, 1.1, 3.3, glass, g, false); this.box(0.75, 0.03, 1.9, 9.2, 1.36, 3.3, steel());
     for (let i = 0; i < 44; i++) { const s = this.mesh(G.samosa, mat(i % 3 ? '#c98432' : '#b87022'), 8.98 + (i % 4) * 0.14, 0.9 + (i > 27 ? 0.07 : 0), 2.5 + Math.floor((i % 28) / 4) * 0.25, g); s.rotation.y = i * 1.7; s.scale.setScalar(1.15); }
@@ -219,7 +219,7 @@ export class FloorScene {
       if (!ok || c < f.x + 6 || a > f.x + f.w - 6 || d < f.y + 6 || b > f.y + f.h - 6 || d - b > f.h * 1.3) continue;
       const staff = !!p.role, bad = staff && p.flag && p.state === 'idle', col = !staff ? '#ffffff' : bad ? '#ff6a52' : p.state === 'idle' ? '#ffc93d' : '#5fe0a5';
       x.globalAlpha = staff ? 1 : 0.5; x.strokeStyle = col; x.lineWidth = staff ? 2 : 1; x.strokeRect(a, b, c - a, d - b);
-      if (staff && d - b > 46) { const s = `${p.name}, ${p.onBreak ? 'on break' : p.state}`, w = x.measureText(s).width + 10, lx = Math.min(Math.max(a - 1, f.x), f.x + f.w - w), ly = Math.max(b - 18, f.y + 34); x.fillStyle = col; x.fillRect(lx, ly, w, 18); x.fillStyle = '#10201a'; x.fillText(s, lx + 5, ly + 10); }
+      if (staff && d - b > 46) { const s = `${p.name}, ${p.onBreak ? 'on break' : p.state === 'idle' ? 'not working' : p.state}`, w = x.measureText(s).width + 10, lx = Math.min(Math.max(a - 1, f.x), f.x + f.w - w), ly = Math.max(b - 18, f.y + 34); x.fillStyle = col; x.fillRect(lx, ly, w, 18); x.fillStyle = '#10201a'; x.fillText(s, lx + 5, ly + 10); }
     }
     x.restore();
   }

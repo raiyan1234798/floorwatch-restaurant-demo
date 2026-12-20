@@ -15,8 +15,8 @@ export const MENU = [
 export const GST = 0.05; // 2.5% CGST + 2.5% SGST
 
 export const STAGE_TEXT = {
-  empty: 'Free', arriving: 'Guests walking in', seated: 'Waiting for menu', menu: 'Reading the menu', ready: 'Ready to order',
-  ordered: 'Food being cooked', foodready: 'Food ready at pass', served: 'Eating', wantsbill: 'Asked for the bill',
+  empty: 'Free', arriving: 'Guests walking in', seated: 'Waiting for menu', menu: 'Reading menu', ready: 'Ready to order',
+  ordered: 'Cooking', foodready: 'Food is ready', served: 'Eating', wantsbill: 'Wants the bill',
   billed: 'Paid, leaving', dirty: 'Needs cleaning',
 };
 const TASK_FOR = { seated: 'menu', ready: 'order', foodready: 'serve', wantsbill: 'bill', dirty: 'clean' };
@@ -45,7 +45,7 @@ export class Sim {
   constructor(start = 19.75 * 3600, seed = 11) {
     let s = seed;
     this.rnd = () => { s = (s + 0x6d2b79f5) | 0; let r = Math.imul(s ^ (s >>> 15), 1 | s); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
-    this.t = start - 1.5 * 3600; this.began = this.t; this.walk = 0.18; this.menu = MENU; this.bills = []; this.sold = {}; this.billNo = 2310;
+    this.t = start - 1.5 * 3600; this.began = this.t; this.walk = 0.18; this.menu = MENU; this.bills = []; this.parcels = []; this.sold = {}; this.billNo = 2310;
     this.rules = { idle: 5, menu: 4, food: 20, stay: 75 };
     this.alerts = []; this.orders = []; this.guests = []; this.listeners = [];
     this.stats = { covers: 0, sales: 0, menu: [], serve: [], stay: [] };
@@ -57,7 +57,7 @@ export class Sim {
       return { id: i + 1, x, z, seats: n, depth, spot: [x, z + side * (depth / 2 + 0.4)], stage: 'empty', times: {}, flags: {}, party: [], pending: null, order: null };
     });
     const mk = (id, name, role, x, z, section = [], slack = 0) => ({ id, name, role, x, z, home: [x, z], h: 0, path: [], section, slack, floor: ['Captain', 'Waiter', 'Cleaner'].includes(role),
-      task: null, label: 'Available', state: 'idle', idleSince: this.t, slackUntil: 0, nextSide: this.t + 60, worked: 0, idled: 0, log: [], done: 0, carry: null });
+      task: null, label: 'Free', state: 'idle', idleSince: this.t, slackUntil: 0, nextSide: this.t + 60, worked: 0, idled: 0, log: [], done: 0, carry: null });
     this.staff = [
       mk('arjun', 'Arjun', 'Captain', 2.6, -4.1, [1, 2, 5], 0.05), mk('meena', 'Meena', 'Captain', 3.5, -4.1, [3, 4, 7], 0.03),
       mk('karthik', 'Karthik', 'Waiter', 4.4, -4.1, [6, 9, 10], 0.3), mk('divya', 'Divya', 'Waiter', 5.3, -4.1, [8, 11, 12], 0.05),
@@ -102,16 +102,16 @@ export class Sim {
     return {
       menu: () => [{ go: at, sec: 35, label: `Giving menu at ${n}`, carry: 'menu', end: () => {
         this.set(T, 'menu', this.rand(2.5, 5) * MIN); T.times.menu = this.t; const w = this.t - T.times.seated; this.stats.menu.push(w);
-        this.resolve('wait', 'table', T.id, 'Menu given'); } , say: s => ['menu', 'info', `Menu given at ${n}`, `${s.name} reached the table ${mins(this.t - T.times.seated)} after seating.`] }],
+        this.resolve('wait', 'table', T.id, 'Menu given'); } , say: s => ['menu', 'info', `Menu given at ${n}`, `${s.name} gave the menu in ${mins(this.t - T.times.seated)}.`] }],
       order: () => [{ go: at, sec: 80, label: `Taking order at ${n}`, end: s => {
         const pool = this.menu.filter(d => d.on), list = []; for (let i = 0; i < T.party.length * 2; i++) { const d = pool[Math.floor(this.rnd() * pool.length)], x = list.find(q => q.name === d.name); x ? x.qty++ : list.push({ name: d.name, rate: d.rate, qty: 1 }); }
         this.placeOrder(T, list, s.name); },
-        say: s => ['order', 'info', `Order entered for ${n}`, `${s.name} entered KOT ${T.order.kot} in Petpooja, ${T.order.items.length} dishes.`] }],
-      serve: () => [{ go: PASS, sec: 12, label: `Collecting food for ${n}` }, { go: at, sec: 25, label: `Serving food at ${n}`, carry: 'tray', end: () => {
+        say: s => ['order', 'info', `New order for ${n}`, `${s.name} took the order. KOT ${T.order.kot}.`] }],
+      serve: () => [{ go: PASS, sec: 12, label: `Getting food for ${n}` }, { go: at, sec: 25, label: `Giving food at ${n}`, carry: 'tray', end: () => {
         this.set(T, 'served', (this.rnd() < 0.14 ? this.rand(48, 62) : this.rand(15, 28)) * MIN); T.times.served = this.t; this.stats.serve.push(this.t - T.times.ordered);
         this.resolve('food', 'table', T.id, 'Served'); },
-        say: s => ['served', 'info', `Food served at ${n}`, `${s.name} served it ${mins(T.times.served - T.times.ordered)} after the order.`] }],
-      bill: () => [{ go: BILLING, sec: 18, label: `Collecting bill for ${n}` }, { go: at, sec: 45, label: `Settling bill at ${n}`, carry: 'menu', end: () => {
+        say: s => ['served', 'info', `Food given at ${n}`, `${s.name} gave the food in ${mins(T.times.served - T.times.ordered)}.`] }],
+      bill: () => [{ go: BILLING, sec: 18, label: `Getting bill for ${n}` }, { go: at, sec: 45, label: `Taking payment at ${n}`, carry: 'menu', end: () => {
         this.closeBill(T); } }],
       clean: () => [{ go: at, sec: 110, label: `Cleaning ${n}`, carry: 'cloth', end: () => { T.stage = 'empty'; T.pending = null; T.times = {}; T.order = null; T.addon = null; T.next = Infinity; } }],
       check: () => [{ go: at, sec: this.rand(30, 70), label: `${['Refilling water', 'Checking on guests'][Math.floor(this.rnd() * 2)]} at ${n}` }],
@@ -123,7 +123,7 @@ export class Sim {
     this.resolve('idle', 'staff', s.id, 'Back to work'); s.flag = false; this.startStep(s);
   }
   startStep(s) { const st = s.task.steps[s.task.i]; s.task.left = st.sec; s.path = route(s.x, s.z, ...st.go); s.label = st.label; s.carry = st.carry || null; }
-  release(s) { if (s.task?.T?.pending?.by === s.id) s.task.T.pending.by = null; s.task = null; s.carry = null; s.path = route(s.x, s.z, ...s.home); s.idleSince = this.t; s.label = 'Available'; s.nextSide = this.t + this.rand(25, 100); }
+  release(s) { if (s.task?.T?.pending?.by === s.id) s.task.T.pending.by = null; s.task = null; s.carry = null; s.path = route(s.x, s.z, ...s.home); s.idleSince = this.t; s.label = 'Free'; s.nextSide = this.t + this.rand(25, 100); }
 
   placeOrder(T, list, by) {
     for (const d of list) this.sold[d.name] = (this.sold[d.name] || 0) + d.qty;
@@ -136,24 +136,31 @@ export class Sim {
     if (!T.times.menu) T.times.menu = this.t;
     this.resolve('wait', 'table', T.id, 'Order taken'); this.set(T, 'ordered', this.rand(8, 14) * MIN); T.times.ordered = this.t; return kot;
   }
-  closeBill(T) {
-    const sub = T.order.total, tax = Math.round(sub * GST / 2 * 100) / 100, r = this.rnd();
-    this.bills.unshift({ no: ++this.billNo, kot: T.order.kot, table: T.id, by: T.order.by, t: this.t, items: T.order.items, sub, tax, total: Math.round(sub + tax * 2), mode: r < 0.58 ? 'UPI' : r < 0.82 ? 'Cash' : 'Card' });
-    this.set(T, 'billed', 50); T.times.billed = this.t; this.stats.sales += sub; this.billedAt = this.t;
+  bill(table, o, mode, pct = 0) {
+    const disc = Math.round(o.total * pct / 100), sub = o.total - disc, tax = Math.round(sub * GST / 2 * 100) / 100, r = this.rnd();
+    this.bills.unshift({ no: ++this.billNo, kot: o.kot, table, by: o.by, t: this.t, items: o.items, gross: o.total, disc, sub, tax, total: Math.round(sub + tax * 2), mode: mode || (r < 0.58 ? 'UPI' : r < 0.82 ? 'Cash' : 'Card') });
+    this.stats.sales += sub; this.billedAt = this.t; return this.bills[0];
+  }
+  closeBill(T, mode, pct) { const b = this.bill(`T${T.id}`, T.order, mode, pct); this.set(T, 'billed', 50); T.times.billed = this.t; return b; }
+  // Cashier takes the payment at the counter
+  payTable(id, mode, pct) { const T = this.table(id); if (!T.order || !['served', 'wantsbill'].includes(T.stage)) return null; for (const s of this.staff) if (s.task?.T === T) this.release(s); return this.closeBill(T, mode, pct); }
+  payParcel(list, mode, pct, by) {
+    for (const d of list) this.sold[d.name] = (this.sold[d.name] || 0) + d.qty;
+    const o = { kot: ++this.kot, by, t: this.t, items: list, total: list.reduce((a, d) => a + d.qty * d.rate, 0) }; this.parcels.push(o); return this.bill('Parcel', o, mode, pct);
   }
 
   // Actions the dashboard can take
   captainOrder(id, list, by) {
     const T = this.table(id), first = !T.order; if (!this.occupied(T) || T.stage === 'billed') return null;
     if (first) for (const s of this.staff) if (s.task?.T === T && ['menu', 'order'].includes(s.task.type)) this.release(s);
-    const kot = this.placeOrder(T, list, by); this.emit('order', 'info', `Order entered for T${id}`, `${by} sent KOT ${kot} to the kitchen, ${list.length} dish${list.length > 1 ? 'es' : ''}.`, { table: id }); return kot;
+    const kot = this.placeOrder(T, list, by); this.emit('order', 'info', `New order for T${id}`, `${by} took the order. KOT ${kot}.`, { table: id }); return kot;
   }
   markReady(id) { const T = this.table(id); if (T.stage === 'ordered') T.next = this.t; T.addon = null; }
   nudge(id) {
     const s = this.person(id); s.slackUntil = 0; s.nextSide = this.t; s.nudged = this.t;
     for (const a of this.alerts) if (a.kind === 'idle' && a.staff === id && !a.resolved) a.nudged = true;
   }
-  setBreak(id, on) { const s = this.person(id); if (on && s.task) this.release(s); s.onBreak = on; s.idleSince = this.t; s.label = on ? 'On a break' : 'Available'; if (on) this.resolve('idle', 'staff', id, 'Break started'); }
+  setBreak(id, on) { const s = this.person(id); if (on && s.task) this.release(s); s.onBreak = on; s.idleSince = this.t; s.label = on ? 'On a break' : 'Free'; if (on) this.resolve('idle', 'staff', id, 'Break started'); }
   forceIdle(id) { const s = this.person(id); if (s.onBreak) this.setBreak(id, false); if (s.task) this.release(s); [s.x, s.z] = s.home; s.path = []; s.flag = false; s.slackUntil = this.t + 30 * MIN; s.idleSince = this.t - this.rules.idle * MIN + 45; }
   freeTable() {
     let T = this.table(7); if (T.stage !== 'empty') T = this.tables.find(q => q.stage === 'empty' && q.seats > 2) || T;
@@ -203,9 +210,9 @@ export class Sim {
     if (T.addon && this.t - T.addon.t > 8 * MIN) T.addon = null;
     if (!this.occupied(T)) return;
     const once = (k, ok, ...a) => { if (ok && !T.flags[k]) { T.flags[k] = 1; this.emit(k, ...a, { table: T.id }); } };
-    once('wait', T.stage === 'seated' && this.t - T.times.seated > R.menu * MIN, 'warn', `${n} is still waiting for a menu`, `Seated ${R.menu} min ago. ${this.waiterOf(T).name} looks after this table.`);
-    once('food', ['ordered', 'foodready'].includes(T.stage) && this.t - T.times.ordered > R.food * MIN, 'warn', `Food is late for ${n}`, `Ordered ${R.food} min ago and not served yet.`);
-    once('stay', this.t - T.times.seated > R.stay * MIN, 'warn', `${n} has been seated ${mins(R.stay * MIN)}`, `${T.party.length} guests. ${STAGE_TEXT[T.stage]}.`);
+    once('wait', T.stage === 'seated' && this.t - T.times.seated > R.menu * MIN, 'warn', `${n} did not get the menu`, `Seated ${R.menu} min ago. ${this.waiterOf(T).name} takes care of this table.`);
+    once('food', ['ordered', 'foodready'].includes(T.stage) && this.t - T.times.ordered > R.food * MIN, 'warn', `Food is late for ${n}`, `Ordered ${R.food} min ago. Food not given yet.`);
+    once('stay', this.t - T.times.seated > R.stay * MIN, 'warn', `${n} is sitting for ${mins(R.stay * MIN)}`, `${T.party.length} guests. ${STAGE_TEXT[T.stage]}.`);
   }
   dispatch() {
     const open = this.tables.filter(T => T.pending && !T.pending.by).sort((a, b) => a.pending.created - b.pending.created);
@@ -237,11 +244,11 @@ export class Sim {
     this.track(s, s.onBreak ? 'break' : 'idle', dt);
     if (s.onBreak) return;
     if (there) s.h = 0;
-    s.label = s.slackUntil > this.t ? 'Standing near the station' : 'Available';
+    s.label = s.slackUntil > this.t ? 'Standing, no work' : 'Free';
     const idle = this.t - s.idleSince;
     if (idle > this.rules.idle * MIN && !s.flag) {
       s.flag = true; const w = this.tables.filter(T => T.pending && !T.pending.by).map(T => `T${T.id}`);
-      this.emit('idle', 'crit', `${s.name} has been idle for ${this.rules.idle} min`, w.length ? `${w.join(', ')} ${w.length > 1 ? 'are' : 'is'} waiting for service.` : 'No table is waiting right now.', { staff: s.id });
+      this.emit('idle', 'crit', `${s.name} is not working for ${this.rules.idle} min`, w.length ? `${w.join(', ')} ${w.length > 1 ? 'are' : 'is'} waiting for a waiter.` : 'No table is waiting now.', { staff: s.id });
     }
     if (s.slackUntil < this.t && this.t > s.nextSide) {
       const own = this.tables.filter(T => ['served', 'menu', 'ordered'].includes(T.stage) && (s.section.includes(T.id) || s.role === 'Cleaner' || s.nudged));
@@ -251,7 +258,7 @@ export class Sim {
   stepFixed(s, dt) {
     const cooking = this.tables.filter(T => T.stage === 'ordered').length;
     const busy = s.role === 'Chef' ? cooking > (s.id === 'ravi' ? 0 : 1) : this.t - (this.billedAt || 0) < 4 * MIN || this.staff.some(p => p.task?.type === 'bill');
-    s.label = s.role === 'Chef' ? (busy ? `Cooking, ${cooking} order${cooking > 1 ? 's' : ''} open` : 'No orders to cook') : busy ? 'Settling bills' : 'At the counter';
+    s.label = s.role === 'Chef' ? (busy ? `Cooking, ${cooking} order${cooking > 1 ? 's' : ''} open` : 'No orders to cook') : busy ? 'Making bills' : 'At the counter';
     if (busy && s.state !== 'working' || !busy && s.state === 'working') s.idleSince = this.t;
     this.track(s, busy ? 'working' : 'idle', dt);
     if (s.role === 'Chef') { s.x = s.home[0] + (busy ? Math.sin(this.t / 25 + s.home[0]) * 0.7 : 0); s.h = busy && Math.sin(this.t / 60) > -0.3 ? Math.PI : 0; } else s.h = -Math.PI / 2;

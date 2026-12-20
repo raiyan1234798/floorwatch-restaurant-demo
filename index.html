@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FloorWatch: restaurant management demo</title>
+<title>FloorWatch: restaurant billing and management</title>
 <meta name="description" content="See who is working, how long each table has been seated, and get told when something needs you. Interactive demo with simulated data.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#123528">
-<meta property="og:title" content="FloorWatch: restaurant management demo">
-<meta property="og:description" content="Live 3D floor, captains, kitchen, bills, stock, payroll and accounts on one screen. Interactive demo with simulated data.">
+<meta property="og:title" content="FloorWatch: restaurant billing and management">
+<meta property="og:description" content="Orders, billing, staff, stock, salary and profit in one place. Interactive demo with simulated data.">
 <meta property="og:image" content="https://floorwatch-restaurant-demo.vercel.app/preview.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23123528'/%3E%3Crect x='7' y='7' width='8' height='8' rx='2' fill='%23e9a713'/%3E%3Crect x='17' y='7' width='8' height='8' rx='2' fill='%23fff'/%3E%3Crect x='7' y='17' width='8' height='8' rx='2' fill='%23fff'/%3E%3Crect x='17' y='17' width='8' height='8' rx='2' fill='%2348b386'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,9 +18,9 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="2" fill="#e9a713"/><rect x="11" y="1" width="8" height="8" rx="2" fill="#fff"/><rect x="1" y="11" width="8" height="8" rx="2" fill="#fff"/><rect x="11" y="11" width="8" height="8" rx="2" fill="#48b386"/></svg><b>FloorWatch</b><span>Simulated data</span></div>
+  <div class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="2" fill="#e9a713"/><rect x="11" y="1" width="8" height="8" rx="2" fill="#fff"/><rect x="1" y="11" width="8" height="8" rx="2" fill="#fff"/><rect x="11" y="11" width="8" height="8" rx="2" fill="#48b386"/></svg><b>FloorWatch</b><span>Demo, sample data</span></div>
   <div class="time"><button id="pause" class="ghost" aria-label="Pause simulation"></button><time id="clock"></time><div class="seg" id="speed" role="group" aria-label="Simulation speed"><button data-speed="1">Real time</button><button data-speed="10">10×</button><button data-speed="40">40×</button></div></div>
-  <label class="role"><span>View as</span><select id="role"><option value="owner">Owner</option><option value="manager">Manager</option><option value="captain">Captain</option><option value="waiter">Waiter</option></select></label>
+  <label class="role"><span>Login as</span><select id="role"><option value="owner">Owner</option><option value="manager">Manager</option><option value="captain">Captain</option><option value="waiter">Waiter</option></select></label>
   <button id="play" class="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>Play demo</button>
 </header>
 <nav id="nav" aria-label="Sections"></nav>
@@ -31,9 +31,9 @@
     <div class="stage" id="stage">
       <canvas id="gl" aria-label="3D model of the restaurant floor"></canvas><canvas id="overlay" aria-hidden="true"></canvas>
       <div id="labels"></div><div id="feeds"></div>
-      <div class="seg" id="floors" role="group" aria-label="Choose a floor"></div><div class="legend" id="legend"></div><button id="reset" class="chip">Show whole floor</button>
-      <div class="loading" id="loading"><p>Opening the restaurant</p><div><i id="loadbar"></i></div></div>
-      <div class="intro" id="intro"><h2>Run the whole restaurant from one screen</h2><p>A working model of a 12-table restaurant in real time: floor, captains, kitchen, bills, stock, payroll and accounts.</p><div><button class="play" id="play2">Play demo</button><button class="ghost" id="explore">Explore on my own</button></div></div>
+      <div class="seg" id="floors" role="group" aria-label="Choose a floor"></div><div class="legend" id="legend"></div><button id="reset" class="chip">See all</button>
+      <div class="loading" id="loading"><p>Please wait</p><div><i id="loadbar"></i></div></div>
+      <div class="intro" id="intro"><h2>See your full restaurant here</h2><p>Orders, bills, staff, stock, salary and profit. All in one place.</p><div><button class="play" id="play2">Play demo</button><button class="ghost" id="explore">I will try</button></div></div>
     </div>
     <div class="crew" id="crew"></div>
     <aside class="phone" id="phone" aria-label="Notifications"></aside>

@@ -118,3 +118,4 @@ nav{flex-direction:row;border:0;border-top:1px solid var(--line);padding:4px 4px
 @media print{body *{visibility:hidden}.sheet,.sheet *{visibility:visible}.sheet{position:absolute;inset:0;width:100%;box-shadow:none}.sheet .acts,.sheet .x{display:none}body{display:block;height:auto;overflow:visible}}
 @media(max-width:360px){.top .seg [data-speed="40"]{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.topay{display:flex;justify-content:space-between;align-items:baseline;margin-top:18px;padding:14px 16px;border-radius:12px;background:var(--leaf2)}.topay strong{font-size:32px;line-height:1}.paybtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.paybtns .btn{min-height:56px;font-size:18px}
