@@ -6,6 +6,7 @@ const $ = s => document.querySelector(s);
 // The clock starts at the real time of day. Outside 11 AM to 10:45 PM it opens on an evening service instead.
 const D = new Date(), secs = D.getHours() * 3600 + D.getMinutes() * 60 + D.getSeconds(), sim = Sim.open(secs > 39600 && secs < 81900 ? secs : 19.75 * 3600);
 const ICON = {
+  all: '<path d="M3 3h6v6H3zM13 3h6v6h-6zM3 13h6v6H3zM13 13h6v6h-6z"/>',
   today: '<path d="M3 10.500 11 3l8 7.500V19h-5.500v-5h-5v5H3z"/>',
   live: '<path d="M3 4h6v7H3zM13 4h6v4h-6zM13 12h6v6h-6zM3 15h6v3H3z"/>', cameras: '<path d="M3 6h11v9H3zM14 9l5-3v9l-5-3"/>', tables: '<circle cx="11" cy="11" r="8"/><path d="M11 6v5l3.5 2"/>',
   staff: '<circle cx="8" cy="7" r="3"/><path d="M2.5 18c0-3.500 2.500-5.500 5.500-5.500s5.500 2 5.500 5.500M14 4.500a3 3 0 0 1 0 5M16 13c2 .6 3.500 2.400 3.500 5"/>', alerts: '<path d="M5 15V10a6 6 0 0 1 12 0v5l2 2H3zM9 20h4"/>',
@@ -13,10 +14,17 @@ const ICON = {
   menu: '<path d="M11 6C9 4 6 4 3 4v13c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM11 6v13"/>', stock: '<path d="m11 2.500 8 4v9l-8 4-8-4v-9zM3 6.500l8 4 8-4M11 10.500v9"/>', bills: '<path d="M3 6h16v11H3zM3 10h16M6 14h4"/>', payroll: '<circle cx="11" cy="7" r="3.500"/><path d="M4 19c0-4 3-6 7-6s7 2 7 6"/>', accounts: '<path d="M3 18h16M5 15l4-5 3 3 6-8"/>',
   more: '<path d="M4 6h14M4 11h14M4 16h14"/>', insights: '<path d="M4 18v-6M9 18V7M14 18v-8M19 18V4"/>', access: '<circle cx="7.500" cy="14" r="4"/><path d="M10.500 11 18 3.500M15 6.500l3 3"/>',
 };
-const VIEWS = { today: 'Today', live: '3D floor', cameras: 'Cameras', tables: 'Tables', staff: 'Staff', alerts: 'Alerts', captain: 'Take order', kitchen: 'Kitchen', billing: 'Billing', bookings: 'Bookings', menu: 'Menu', stock: 'Stock', bills: 'Bills to pay', payroll: 'Salary', accounts: 'Profit', insights: 'Reports', access: 'Users' };
+const VIEWS = { today: 'Today', all: 'All features', live: '3D floor', cameras: 'Cameras', tables: 'Tables', staff: 'Staff', alerts: 'Alerts', captain: 'Take order', kitchen: 'Kitchen', billing: 'Billing', bookings: 'Bookings', menu: 'Menu', stock: 'Stock', bills: 'Bills to pay', payroll: 'Salary', accounts: 'Profit', insights: 'Reports', access: 'Users' };
 // Six sections; each opens its pages as tabs
-const GROUPS = { today: ['Today', ['today']], live: ['Floor', ['live', 'cameras', 'tables', 'staff']], captain: ['Billing', ['captain', 'kitchen', 'billing', 'bookings']], accounts: ['Office', ['bills', 'stock', 'payroll', 'accounts', 'menu', 'insights']], alerts: ['Alerts', ['alerts']], access: ['Users', ['access']] };
-const allow = list => Object.fromEntries(Object.keys(VIEWS).map(k => [k, list.includes(k)]));
+const GROUPS = { today: ['Home', ['today', 'all']], live: ['Floor', ['live', 'cameras', 'tables', 'staff']], captain: ['Billing', ['captain', 'kitchen', 'billing', 'bookings']], accounts: ['Office', ['bills', 'stock', 'payroll', 'accounts', 'menu', 'insights']], alerts: ['Settings', ['alerts', 'access']] };
+const DESC = { today: 'Work to do now', live: 'See the restaurant live', cameras: 'Four camera views', tables: 'How long guests sit', staff: 'Who is working, who is not', alerts: 'Messages and time limits', captain: 'For a table or parcel', kitchen: 'Food cooking now', billing: 'UPI, cash or card. Print bill', bookings: 'Guests who booked a table', menu: 'Price, cost, on or off', stock: 'What is left. Buy more', bills: 'Rent, samosa, gas, current', payroll: 'Days worked and payslip', accounts: 'Sales minus spending', insights: 'Guests, staff need, waste', access: 'Who can see what' };
+const HELP = {
+  today: ['Read the list', 'Tap the green button', 'The work is done'], live: ['Tap a table or a person', 'Drag to turn the view', 'Tap Management to go upstairs'], cameras: ['Tap a camera to make it big', 'Green box means working', 'Red box means not working'], tables: ['Long bar means long sitting', 'Red means too long', 'Tap a table to see its order'],
+  staff: ['Green is working', 'Yellow is not working', 'Tap Call to send them to work'], alerts: ['Read the messages', 'Move the line to set the minutes', 'Switch messages on or off'], captain: ['Pick a table or Parcel', 'Tap the dishes', 'Tap Send to kitchen'], kitchen: ['See the new orders', 'Cook the food', 'Tap Food ready'], billing: ['Tap Make bill', 'Tap UPI, Cash or Card', 'Tap Print'],
+  bookings: ['Type the name and guests', 'Tap Add booking', 'When they come, tap Seat now'], menu: ['See price and cost', 'Dish finished? Switch it off', 'Switch it on again later'], stock: ['Red means low', 'Tap Buy', 'The bill goes to Bills to pay'], bills: ['Red button means late', 'Tap Pay after you pay', 'Add a new bill on this page'], payroll: ['Tap a day to change it', 'P is present, A is absent', 'Tap Pay to see the payslip'],
+  accounts: ['See the sales', 'See the spending', 'What is left is your profit'], insights: ['See numbers for today', 'Pick Normal, Festival or Event', 'See how many staff you need'], access: ['Find the page name', 'Switch it on or off', 'Use Login as to check it'],
+};
+const allow = list => Object.fromEntries(Object.keys(VIEWS).map(k => [k, k === 'all' || list.includes(k)]));
 const perms = { owner: allow(Object.keys(VIEWS)), manager: allow(['today', 'live', 'cameras', 'tables', 'staff', 'alerts', 'captain', 'kitchen', 'billing', 'bookings', 'menu', 'stock', 'bills']), captain: allow(['today', 'live', 'tables', 'alerts', 'captain', 'kitchen', 'bookings']), waiter: allow(['tables', 'alerts']) };
 const FLOORS = { floor: 'Restaurant', office: 'Management', building: 'Whole building' };
 const KINDS = { idle: 'Staff not working', wait: 'No menu given', food: 'Food is late', stay: 'Guests sitting too long', menu: 'Menu given', served: 'Food given', order: 'New order' };
@@ -72,17 +80,20 @@ function renderLive() {
   morph($('#phone'), `<div class="phonehead"><strong>${clock(sim.t).replace(/ .M/, '')}</strong><span>${who}</span></div><div class="notes">${list.map(a => note(a)).join('')}</div>`);
 }
 
+const seenBy = k => can(k) && (k !== 'access' || ui.role === 'owner');
+const features = () => Object.values(GROUPS).map(([name, l]) => [name, l.filter(k => k !== 'all' && k !== 'today' && seenBy(k))]).filter(g => g[1].length).map(([name, l]) => `<h2 class="do">${name}</h2><div class="tiles">${l.map(k => `<button data-view="${k}"><svg viewBox="0 0 22 22" aria-hidden="true">${ICON[k]}</svg><span><b>${VIEWS[k]}</b><small>${DESC[k]}</small></span></button>`).join('')}</div>`).join('');
+let help = true; try { help = localStorage.getItem('floorwatch-help') !== 'off'; } catch { /* storage blocked */ }
+const steps = v => (help && HELP[v] ? `<div class="help">${HELP[v].map((t, i) => `<span><i>${i + 1}</i>${t}</span>`).join('')}<button data-help aria-label="Hide help">Hide</button></div>` : '');
 const PAGES = {
+  all: () => `<h1>All features</h1><p class="sub">Tap any box to open it.</p>${features()}`,
   today() {
     const h = Math.floor(sim.t / 3600) % 24, occ = sim.tables.filter(T => sim.occupied(T)), list = [
       ...(can('staff') ? crew().filter(s => s.state === 'idle' && s.flag).map(s => ({ lv: 'crit', t: `${s.name} is not working`, p: `Free for ${mins(idleFor(s))}`, at: `data-nudge="${s.id}"`, l: 'Call' })) : []),
       ...occ.filter(T => T.stage === 'seated' && seatedFor(T) > 120).map(T => ({ lv: 'warn', t: `Table ${T.id} needs a menu`, p: `Waiting ${mins(seatedFor(T))}`, at: `data-table="${T.id}"`, l: 'View' })),
       ...occ.filter(over).map(T => ({ lv: 'warn', t: `Table ${T.id} is sitting too long`, p: `${mins(seatedFor(T))}. ${STAGE_TEXT[T.stage]}`, at: `data-table="${T.id}"`, l: 'View' })),
       ...office.todo().filter(x => can(x.view)).map(x => ({ ...x, at: `data-act="${x.act}"` }))];
-    const go = [['captain', 'Take order', 'Table or parcel'], ['billing', 'Make bill', 'UPI, cash, card'], ['cameras', 'Cameras', 'See all rooms'], ['bills', 'Bills to pay', 'Rent, samosa, gas'], ['payroll', 'Salary', 'Days and pay'], ['accounts', 'Profit', 'Sales minus spending'], ['kitchen', 'Kitchen', 'Food cooking now'], ['tables', 'Table time', 'Guests sitting']].filter(x => can(x[0])).slice(0, 6);
     return `<h1>Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}</h1><p class="sub">${crew().filter(s => s.state === 'working').length} of 5 staff working. ${occ.length} of 12 tables full.${can('billing') ? ` Sales ${rs(sim.stats.sales)}.` : ''}</p>
-    <div class="panel"><h2>${list.length ? `${list.length} to do now` : 'All good'}</h2>${list.length ? list.slice(0, 7).map(x => `<div class="todo ${x.lv}"><span><b>${x.t}</b><small>${x.p}</small></span><button class="btn" ${x.at}>${x.l}</button></div>`).join('') : '<p style="margin:0">Nothing to do now.</p>'}</div>
-    <h2 class="do">Open</h2><div class="tiles">${go.map(([k, t, p]) => `<button data-view="${k}"><svg viewBox="0 0 22 22" aria-hidden="true">${ICON[k]}</svg><span><b>${t}</b><small>${p}</small></span></button>`).join('')}</div>`;
+    <div class="panel"><h2>${list.length ? `${list.length} to do now` : 'All good'}</h2>${list.length ? list.slice(0, 7).map(x => `<div class="todo ${x.lv}"><span><b>${x.t}</b><small>${x.p}</small></span><button class="btn" ${x.at}>${x.l}</button></div>`).join('') : '<p style="margin:0">Nothing to do now.</p>'}</div>${features()}`;
   },
   ...office.pages,
   tables() {
@@ -143,12 +154,15 @@ function render() {
   const live = ui.view === 'live' || ui.view === 'cameras';
   $('#clock').textContent = ui.speed === 1 && !tour.on ? clock(sim.t).replace(' ', `:${String(Math.floor(sim.t % 60)).padStart(2, '0')} `) : clock(sim.t);
   const open = sim.alerts.filter(a => visible(a) && a.level !== 'info' && !a.resolved).length;
-  const num = k => (k === 'alerts' ? open : ui.role === 'waiter' ? 0 : office.badge(k)), dot = n => (n ? `<i>${n}</i>` : ''), seen = k => can(k) && (k !== 'access' || ui.role === 'owner');
-  const groups = Object.entries(GROUPS).map(([icon, [name, l]]) => ({ icon, name, l: l.filter(seen) })).filter(g => g.l.length), cur = groups.find(g => g.l.includes(ui.view)); if (cur) last4[cur.name] = ui.view;
-  morph($('#nav'), groups.map(g => `<button data-view="${g.l.includes(last4[g.name]) ? last4[g.name] : g.l[0]}" ${g === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 22 22" aria-hidden="true">${ICON[g.icon]}</svg><span>${g.name}</span>${dot(g.l.reduce((a, k) => a + num(k), 0))}</button>`).join(''));
-  $('#tabs').hidden = !cur || cur.l.length < 2; if (cur) morph($('#tabs'), cur.l.map(k => `<button data-view="${k}" ${ui.view === k ? 'aria-current="page"' : ''}>${VIEWS[k]}${dot(num(k))}</button>`).join(''));
+  const num = k => (k === 'alerts' ? open : ui.role === 'waiter' ? 0 : office.badge(k)), dot = n => (n ? `<i>${n}</i>` : ''), on = k => (ui.view === k ? 'aria-current="page"' : ''), svg = k => `<svg viewBox="0 0 22 22" aria-hidden="true">${ICON[k]}</svg>`;
+  const groups = Object.entries(GROUPS).map(([icon, [name, l]]) => ({ icon, name, l: l.filter(seenBy) })).filter(g => g.l.length), cur = groups.find(g => g.l.includes(ui.view)); if (cur && ui.view !== 'all') last4[cur.name] = ui.view;
+  // Laptop: every page in the side menu. Phone: one button per section, plus All.
+  morph($('#nav'), groups.map(g => `<h2>${g.name}</h2>${g.l.map(k => `<button class="d" data-view="${k}" title="${DESC[k] || ''}" ${on(k)}>${svg(k)}<span>${VIEWS[k]}</span>${dot(num(k))}</button>`).join('')}`).join('')
+    + groups.filter(g => g.name !== 'Settings').map(g => { const k = g.l.includes(last4[g.name]) ? last4[g.name] : g.l[0] === 'all' ? null : g.l[0]; return k ? `<button class="m" data-view="${k}" ${g === cur && ui.view !== 'all' ? 'aria-current="page"' : ''}>${svg(g.icon)}<span>${g.name}</span>${dot(g.l.reduce((a, x) => a + num(x), 0))}</button>` : ''; }).join('') + `<button class="m" data-view="alerts" ${on('alerts')}>${svg('alerts')}<span>Alerts</span>${dot(open)}</button><button class="m" data-view="all" ${on('all')}>${svg('all')}<span>All</span></button>`);
+  const tabs = cur && cur.name !== 'Home' ? cur.l : []; $('#tabs').hidden = tabs.length < 2; morph($('#tabs'), tabs.map(k => `<button data-view="${k}" ${on(k)}>${VIEWS[k]}${dot(num(k))}</button>`).join(''));
   if (ui.view === 'live') morph($('#floors'), ['owner', 'manager'].includes(ui.role) ? Object.entries(FLOORS).map(([k, l]) => `<button data-floor="${k}" aria-pressed="${ui.floor === k}">${l}</button>`).join('') : '');
-  if (live) { renderLive(); renderFeeds(); } else morph($('#page'), PAGES[ui.view]());
+  if (live) { renderLive(); renderFeeds(); } else morph($('#page'), `<div>${ui.view === 'all' ? '' : steps(ui.view)}</div><div>${PAGES[ui.view]()}</div>`);
+  if (live) morph($('#livehelp'), steps(ui.view));
   renderSheet();
 }
 function go(view) {
@@ -157,7 +171,7 @@ function go(view) {
   $('#live').hidden = !live; $('#page').hidden = live; const st = $('#stage'); st.classList.toggle('cctv', view === 'cameras'); st.classList.remove('solo');
   if (!['owner', 'manager'].includes(ui.role)) ui.floor = 'floor'; st.classList.toggle('upstairs', ui.floor !== 'floor');
   if (scene) { scene.solo = null; scene.setMode(view === 'cameras' ? 'cctv' : ui.floor); if (live) scene.resize(); }
-  if (view === 'cameras') $('#intro').hidden = true;
+  if (view === 'cameras') $('#intro').hidden = true; if (live) $('#toasts').replaceChildren();
   if (changed) $('#main').scrollTop = 0; render(); if (changed) $('#tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 function controls() {
@@ -173,6 +187,7 @@ function setRole(r) { ui.role = r; $('#role').value = r; ui.sheet = null; go(r =
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('help' in d) { help = !help; try { localStorage.setItem('floorwatch-help', help ? 'on' : 'off'); } catch { /* storage blocked */ } return render(); }
   if (d.act) { office.act(d.act); return render(); }
   if (d.floor) { ui.floor = d.floor; ui.sheet = null; return go('live'); }
   if (d.view) { ui.sheet = null; go(d.view); } else if (d.table) open({ table: +d.table }); else if (d.staff) open({ staff: d.staff });
@@ -192,7 +207,7 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (
 
 // Banner notifications: on phones always, on laptops when the phone panel is not on screen.
 let lastToast = 0;
-function toast(html, max = 2) { const t = document.createElement('div'); t.innerHTML = html; const n = t.firstElementChild; $('#toasts').prepend(n); [...$('#toasts').children].slice(max).forEach(x => x.remove()); setTimeout(() => n.remove(), 4200); }
+function toast(html, max = innerWidth < 900 ? 1 : 2) { const t = document.createElement('div'); t.innerHTML = html; const n = t.firstElementChild; $('#toasts').prepend(n); [...$('#toasts').children].slice(max).forEach(x => x.remove()); setTimeout(() => n.remove(), 4200); }
 sim.on(a => {
   const small = innerWidth < 900; if (!visible(a) || a.kind === 'order' || sim.skipping || (!small && ['live', 'cameras'].includes(ui.view))) return;
   if (a.level === 'info' && ((small && ui.sheet) || performance.now() - lastToast < 2500)) return; lastToast = performance.now();
@@ -254,8 +269,8 @@ function placeRooms(text) {
 function placeTags(text) {
   placeRooms(text); if (ui.floor !== 'floor') return;
   const put = (e, x, y, z) => { const [a, b] = scene.project(x, y, z); e.style.transform = `translate(${a.toFixed(1)}px,${b.toFixed(1)}px) translate(-50%,-100%)`; };
-  for (const T of sim.tables) { const e = tag(`t${T.id}`, ['table', T.id]); if (text) { const c = `tag ${tone(T)} ${sim.occupied(T) ? '' : 'mini'}`; if (e.className !== c) e.className = c; const h = `<b>T${T.id}</b>${sim.occupied(T) ? mins(seatedFor(T)) : ''}`; if (e._h !== h) e.innerHTML = e._h = h; } put(e, T.x, 1.15, T.z); }
-  for (const s of crew()) { const e = tag(s.id, ['staff', s.id]), bad = s.state === 'idle' && s.flag; if (text) { e.hidden = !bad && s.state !== 'idle' && !(ui.sheet?.staff === s.id); e.className = `tag who ${bad ? 'idle' : s.state === 'idle' ? 'rest' : ''}`; e.textContent = bad ? `${s.name}, not working ${mins(idleFor(s))}` : s.name; } put(e, s.x, bad ? 2.5 : 2.1, s.z); }
+  for (const T of sim.tables) { const e = tag(`t${T.id}`, ['table', T.id]); if (text) { const c = `tag ${tone(T)} ${sim.occupied(T) ? '' : 'mini'}`; if (e.className !== c) e.className = c; const h = `<b>T${T.id}</b>${sim.occupied(T) ? mins(seatedFor(T)) : T.stage === 'dirty' ? 'Cleaning' : 'Free'}`; if (e._h !== h) e.innerHTML = e._h = h; } put(e, T.x, 1.15, T.z); }
+  for (const s of crew()) { const e = tag(s.id, ['staff', s.id]), bad = s.state === 'idle' && s.flag; if (text) { e.className = `tag who ${bad ? 'idle' : s.state === 'idle' ? 'rest' : ''}`; e.textContent = bad ? `${s.name}, not working ${mins(idleFor(s))}` : s.name; } put(e, s.x, bad ? 2.5 : 2.1, s.z); }
 }
 let last = performance.now(), uiAt = 0;
 function frame(now) {

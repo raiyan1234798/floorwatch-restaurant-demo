@@ -20,6 +20,7 @@
 <header class="top">
   <div class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="2" fill="#e9a713"/><rect x="11" y="1" width="8" height="8" rx="2" fill="#fff"/><rect x="1" y="11" width="8" height="8" rx="2" fill="#fff"/><rect x="11" y="11" width="8" height="8" rx="2" fill="#48b386"/></svg><b>FloorWatch</b><span>Demo, sample data</span></div>
   <div class="time"><button id="pause" class="ghost" aria-label="Pause simulation"></button><time id="clock"></time><div class="seg" id="speed" role="group" aria-label="Simulation speed"><button data-speed="1">Real time</button><button data-speed="10">10×</button><button data-speed="40">40×</button></div></div>
+  <button id="help" class="ghost" data-help>Help</button>
   <label class="role"><span>Login as</span><select id="role"><option value="owner">Owner</option><option value="manager">Manager</option><option value="captain">Captain</option><option value="waiter">Waiter</option></select></label>
   <button id="play" class="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>Play demo</button>
 </header>
@@ -27,7 +28,7 @@
 <div id="tabs" role="navigation" aria-label="Pages in this section" hidden></div>
 <main id="main">
   <section id="live">
-    <div class="livehead"><h1 id="summary"></h1></div>
+    <div class="livehead"><div id="livehelp"></div><h1 id="summary"></h1></div>
     <div class="stage" id="stage">
       <canvas id="gl" aria-label="3D model of the restaurant floor"></canvas><canvas id="overlay" aria-hidden="true"></canvas>
       <div id="labels"></div><div id="feeds"></div>
