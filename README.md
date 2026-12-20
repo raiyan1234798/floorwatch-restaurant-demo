@@ -1,16 +1,22 @@
-# FloorWatch: restaurant floor demo
+# FloorWatch: restaurant management demo
 
-An interactive demo of a restaurant monitoring system. A 12-table dinner service runs live in the browser: staff activity, table seating time, service alerts, simulated camera views and role-based access.
+An interactive demo of a complete restaurant management system, built around a live 3D model of a two-storey restaurant.
 
-Everything is simulated. No real cameras, people or Petpooja account are connected.
+Everything is simulated sample data. No real cameras, people, payments or Petpooja account are connected.
 
-- **Play the guided demo:** press "Play demo", or add `?demo=1` to the link. It takes about 90 seconds.
-- **Run locally:** `python3 -m http.server`, then open http://localhost:8000. There is no build step.
+- **Live:** 3D floor in real time, four simulated CCTV feeds, table timers, staff activity, alerts
+- **Service:** captain order pad, kitchen tickets, Petpooja bills with GST, bookings
+- **Office:** menu and recipe cost, stock, bills to pay, payroll with attendance, accounts
+- **Owner:** insights and access control for manager, captain and waiter
+
+Press "Play demo", or add `?demo=1` to the link, for a guided tour of a little over two minutes.
+Run locally with `python3 -m http.server`, then open http://localhost:8000. There is no build step. Changes are saved in the browser only.
 
 | File | Purpose |
 |---|---|
 | `js/sim.js` | Restaurant simulation and alert rules, no DOM |
-| `js/scene.js` | Three.js floor model and camera views |
+| `js/scene.js` | Three.js building, people and camera views |
+| `js/office.js` | Orders, bills, stock, payroll and accounts |
 | `js/app.js` | Dashboard, roles, notifications and guided demo |
 
-Three.js r180 is bundled in `vendor/` under its MIT licence. Petpooja is a trademark of its owner; this project is not affiliated with it.
+Three.js r180 is bundled in `vendor/` under its MIT licence. Models are CC0, see `models/CREDITS.txt`. Petpooja is a trademark of its owner; this project is not affiliated with it.

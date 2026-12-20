@@ -1,19 +1,28 @@
 // Dashboard: views, roles, notifications and the guided demo.
-import { Sim, RATE, STAGE_TEXT, clock, mins } from './sim.js';
+import { Sim, STAGE_TEXT, clock, mins } from './sim.js';
+import { createOffice, rs } from './office.js';
 
-const $ = s => document.querySelector(s), sim = new Sim();
+const $ = s => document.querySelector(s);
+// The clock starts at the real time of day. Outside 11 AM to 10:45 PM it opens on an evening service instead.
+const D = new Date(), secs = D.getHours() * 3600 + D.getMinutes() * 60 + D.getSeconds(), sim = Sim.open(secs > 39600 && secs < 81900 ? secs : 19.75 * 3600);
 const ICON = {
   live: '<path d="M3 4h6v7H3zM13 4h6v4h-6zM13 12h6v6h-6zM3 15h6v3H3z"/>', cameras: '<path d="M3 6h11v9H3zM14 9l5-3v9l-5-3"/>', tables: '<circle cx="11" cy="11" r="8"/><path d="M11 6v5l3.5 2"/>',
   staff: '<circle cx="8" cy="7" r="3"/><path d="M2.5 18c0-3.500 2.500-5.500 5.500-5.500s5.500 2 5.500 5.500M14 4.500a3 3 0 0 1 0 5M16 13c2 .6 3.500 2.400 3.500 5"/>', alerts: '<path d="M5 15V10a6 6 0 0 1 12 0v5l2 2H3zM9 20h4"/>',
-  insights: '<path d="M4 18v-6M9 18V7M14 18v-8M19 18V4"/>', access: '<circle cx="7.500" cy="14" r="4"/><path d="M10.500 11 18 3.500M15 6.500l3 3"/>',
+  captain: '<path d="M5 3h12v17H5zM8 8h6M8 12h6M8 16h3"/>', kitchen: '<path d="M6 13a4 4 0 1 1 1-7.8 4.500 4.500 0 0 1 8 0A4 4 0 1 1 16 13v6H6zM6 16h10"/>', billing: '<path d="M5 2.500v17l2.500-1.500 2 1.500 2-1.500 2 1.500 2.500-1.500v-14zM8 8h6M8 12h6"/>', bookings: '<path d="M3 5h16v14H3zM3 10h16M7 3v4M15 3v4"/>',
+  menu: '<path d="M11 6C9 4 6 4 3 4v13c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM11 6v13"/>', stock: '<path d="m11 2.500 8 4v9l-8 4-8-4v-9zM3 6.500l8 4 8-4M11 10.500v9"/>', bills: '<path d="M3 6h16v11H3zM3 10h16M6 14h4"/>', payroll: '<circle cx="11" cy="7" r="3.500"/><path d="M4 19c0-4 3-6 7-6s7 2 7 6"/>', accounts: '<path d="M3 18h16M5 15l4-5 3 3 6-8"/>',
+  more: '<path d="M4 6h14M4 11h14M4 16h14"/>', insights: '<path d="M4 18v-6M9 18V7M14 18v-8M19 18V4"/>', access: '<circle cx="7.500" cy="14" r="4"/><path d="M10.500 11 18 3.500M15 6.500l3 3"/>',
 };
-const VIEWS = { live: 'Live floor', cameras: 'Cameras', tables: 'Tables', staff: 'Staff', alerts: 'Alerts', insights: 'Insights', access: 'Access' };
-const perms = { owner: Object.fromEntries(Object.keys(VIEWS).map(k => [k, true])), manager: { live: true, cameras: true, tables: true, staff: true, alerts: true, insights: false }, waiter: { live: false, cameras: false, tables: true, staff: false, alerts: true, insights: false } };
+const VIEWS = { live: 'Floor', cameras: 'Cameras', tables: 'Tables', staff: 'Staff', alerts: 'Alerts', captain: 'Captain pad', kitchen: 'Kitchen', billing: 'Petpooja bills', bookings: 'Bookings', menu: 'Menu', stock: 'Stock', bills: 'Bills to pay', payroll: 'Payroll', accounts: 'Accounts', insights: 'Insights', access: 'Access' };
+const GROUPS = { Live: ['live', 'cameras', 'tables', 'staff', 'alerts'], Service: ['captain', 'kitchen', 'billing', 'bookings'], Office: ['menu', 'stock', 'bills', 'payroll', 'accounts'], Owner: ['insights', 'access'] }, MAIN = ['live', 'cameras', 'tables', 'alerts'];
+const allow = list => Object.fromEntries(Object.keys(VIEWS).map(k => [k, list.includes(k)]));
+const perms = { owner: allow(Object.keys(VIEWS)), manager: allow(['live', 'cameras', 'tables', 'staff', 'alerts', 'captain', 'kitchen', 'billing', 'bookings', 'menu', 'stock', 'bills']), captain: allow(['live', 'tables', 'alerts', 'captain', 'kitchen', 'bookings']), waiter: allow(['tables', 'alerts']) };
+const FLOORS = { floor: 'Restaurant', office: 'Management', building: 'Whole building' };
 const KINDS = { idle: 'Staff idle too long', wait: 'Table waiting for a menu', food: 'Food is late', stay: 'Table seated past the limit', menu: 'Menu given', served: 'Food served', order: 'Order entered in Petpooja' };
 const push = { idle: true, wait: true, food: true, stay: true, menu: true, served: true, order: false };
-const ui = { view: 'live', role: 'owner', speed: 1, paused: false, sheet: null, filter: 'all', day: 'Normal', seen: sim.seq };
-const ME = sim.person('meena');
+const ui = { floor: 'floor', view: 'live', role: 'owner', speed: 1, paused: false, sheet: null, filter: 'all', day: 'Normal', seen: sim.seq };
+const me = () => sim.person(ui.role === 'captain' ? 'meena' : 'divya'), own = () => ui.role === 'captain' || ui.role === 'waiter';
 let scene = null;
+const office = createOffice(sim, { captain: () => (ui.role === 'captain' ? 'Meena' : 'Arjun'), sheet: s => { ui.sheet = s; renderSheet(); }, say: (t, p, l = 'info') => toast(`<article class="note ${l}"><header><h3>${t}</h3></header><p>${p}</p></article>`) });
 
 // Update only what changed, so buttons and sliders keep focus and clicks are never lost.
 function morph(el, html) { if (el._h === html) return; el._h = html; const t = document.createElement(el.tagName); t.innerHTML = html; sync(el, t); }
@@ -38,10 +47,10 @@ function one(o, n) {
 const crew = () => sim.staff.filter(s => s.floor), can = v => ui.role === 'owner' || !!perms[ui.role][v];
 const seatedFor = T => (T.times.seated ? sim.t - T.times.seated : 0), over = T => sim.occupied(T) && seatedFor(T) > sim.rules.stay * 60;
 const tone = T => (over(T) ? 'over' : !sim.occupied(T) ? 'free' : ['seated', 'ready', 'foodready', 'wantsbill'].includes(T.stage) ? 'wait' : 'ok');
-const visible = a => push[a.kind] && (ui.role !== 'waiter' || (a.table && ME.section.includes(a.table)));
+const visible = a => push[a.kind] && (!own() || (a.table && me().section.includes(a.table)));
 const idleFor = s => sim.t - s.idleSince, sTone = s => (s.onBreak ? 'break' : s.state === 'working' ? 'working' : s.flag ? 'late' : 'idle');
 const sText = s => (s.onBreak ? 'On a break' : s.state === 'working' ? 'Working' : idleFor(s) < 60 ? 'Free now' : `Idle ${mins(idleFor(s))}`);
-const pct = s => Math.round(100 * s.worked / Math.max(1, s.worked + s.idled)), avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), rs = n => `₹${Math.round(n).toLocaleString('en-IN')}`;
+const pct = s => Math.round(100 * s.worked / Math.max(1, s.worked + s.idled)), avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
 function note(a, withActs = true) {
   const act = withActs && !a.resolved, s = a.kind === 'idle' && a.staff;
@@ -57,13 +66,14 @@ function renderSummary() {
 function renderLive() {
   renderSummary();
   morph($('#crew'), crew().map(s => `<button class="${sTone(s)}" data-staff="${s.id}"><b>${s.name}<span>${s.onBreak ? 'Break' : s.state === 'working' ? 'Working' : idleFor(s) < 60 ? 'Free now' : mins(idleFor(s)) + ' idle'}</span></b><small>${s.label}</small></button>`).join(''));
-  const who = { owner: "Owner's phone", manager: "Manager's phone", waiter: "Meena's phone" }[ui.role], list = sim.alerts.filter(visible).slice(0, 14);
+  const who = { owner: "Owner's phone", manager: "Manager's phone", captain: "Meena's phone", waiter: "Divya's phone" }[ui.role], list = sim.alerts.filter(visible).slice(0, 14);
   morph($('#phone'), `<div class="phonehead"><strong>${clock(sim.t).replace(/ .M/, '')}</strong><span>${who}</span></div><div class="notes">${list.map(a => note(a)).join('')}</div>`);
 }
 
 const PAGES = {
+  ...office.pages,
   tables() {
-    const mine = ui.role === 'waiter', list = sim.tables.filter(T => !mine || ME.section.includes(T.id)), max = Math.max(100, sim.rules.stay + 15) * 60, at = s => Math.min(100, s / max * 100);
+    const mine = ui.role === 'waiter', list = sim.tables.filter(T => !mine || me().section.includes(T.id)), max = Math.max(100, sim.rules.stay + 15) * 60, at = s => Math.min(100, s / max * 100);
     const rows = list.map(T => {
       const d = sim.occupied(T) ? seatedFor(T) : 0, m = [['menu', 'M'], ['ordered', 'O'], ['served', 'F']].map(([k, l]) => (d && T.times[k] ? `<span class="m" style="left:${at(T.times[k] - T.times.seated).toFixed(1)}%">${l}</span>` : '')).join('');
       return `<button class="row trow ${tone(T)}" data-table="${T.id}"><span><b>Table ${T.id}</b><small>${d ? `${T.party.length} of ${T.seats} seats` : `${T.seats} seats`}</small></span><span class="track"><span class="bar" style="width:${at(d).toFixed(1)}%"></span><span class="lim" style="left:${at(sim.rules.stay * 60)}%"></span>${m}</span><strong>${d ? mins(d) : ''}</strong><span class="st"><span>${STAGE_TEXT[T.stage]}</span><small>${sim.waiterOf(T).name}</small></span></button>`;
@@ -87,17 +97,15 @@ const PAGES = {
   insights() {
     const S = sim.stats, hb = (l, v, m, t, c = '') => `<div class="hb ${c}" title="${l}: ${t}"><span>${l}</span><i style="width:${v / m * 100}%"></i><b>${t}</b></div>`;
     const need = { Normal: [2, 3, 3, 2, 2, 3, 5, 6, 5, 3], Festival: [3, 5, 5, 3, 3, 5, 8, 9, 8, 5], Event: [2, 3, 3, 2, 3, 6, 8, 8, 4, 2] }[ui.day], hrs = ['12', '1', '2', '3', '5', '6', '7', '8', '9', '10'];
-    return `<h1>Tonight so far</h1><p class="sub">Measured by the simulation since 6:15 PM.</p><div class="panel"><div class="facts"><div><strong>${S.covers}</strong><span>guests seated</span></div><div><strong>${mins(avg(S.menu))}</strong><span>average wait for a menu</span></div><div><strong>${mins(avg(S.serve))}</strong><span>average order to food</span></div><div><strong>${mins(avg(S.stay))}</strong><span>average time at a table</span></div><div><strong>${rs(S.sales)}</strong><span>billed in Petpooja</span></div></div></div>
+    return `<h1>Tonight so far</h1><p class="sub">Measured by the simulation since ${clock(sim.began)}.</p><div class="panel"><div class="facts"><div><strong>${S.covers}</strong><span>guests seated</span></div><div><strong>${mins(avg(S.menu))}</strong><span>average wait for a menu</span></div><div><strong>${mins(avg(S.serve))}</strong><span>average order to food</span></div><div><strong>${mins(avg(S.stay))}</strong><span>average time at a table</span></div><div><strong>${rs(S.sales)}</strong><span>billed in Petpooja</span></div></div></div>
     <div class="addon"><h2>Optional extras</h2><p>Example figures. Each can be added later, once the core system is running.</p></div>
     <div class="two"><div class="panel"><h2>Floor staff needed per hour</h2><p>Predicted from past days. The first forecast needs about a week of your data.</p><div class="seg" role="group" aria-label="Day type">${['Normal', 'Festival', 'Event'].map(d => `<button data-day="${d}" aria-pressed="${ui.day === d}">${d}</button>`).join('')}</div><div class="cols">${need.map((n, i) => `<div title="${hrs[i]} PM: ${n} staff">${n}<i style="height:${n * 10}%"></i></div>`).join('')}</div><div class="axis">${hrs.map(h => `<span>${h} PM</span>`).join('')}</div></div>
-    <div class="panel"><h2>Stock left</h2><p>Days until each item runs out at the current pace.</p>${[['Paneer', 1], ['Chicken', 2], ['Basmati rice', 6], ['Cooking oil', 8], ['Onion', 4], ['Milk', 1]].map(([l, d]) => hb(l, d, 10, `${d} day${d > 1 ? 's' : ''}`, d < 2 ? 'low' : '')).join('')}</div></div>
-    <div class="two"><div class="panel"><h2>Food waste this week</h2><p>Also available for each table.</p>${[['Monday', 3.1], ['Tuesday', 2.6], ['Wednesday', 2.9], ['Thursday', 3.4], ['Friday', 4.8], ['Saturday', 6.2], ['Sunday', 5.7]].map(([l, d]) => hb(l, d, 7, `${d} kg`)).join('')}</div>
-    <div class="panel"><h2>Where each ₹100 goes</h2><p>Sales from Petpooja set against your costs. Only the owner sees this by default.</p>${[['Ingredients', 34], ['Staff', 22], ['Rent and power', 17], ['Waste', 4], ['Other', 8], ['Profit', 15]].map(([l, d]) => hb(l, d, 40, `₹${d}`)).join('')}</div></div>
+    <div class="panel"><h2>Food waste this week</h2><p>Also available for each table.</p>${[['Monday', 3.1], ['Tuesday', 2.6], ['Wednesday', 2.9], ['Thursday', 3.4], ['Friday', 4.8], ['Saturday', 6.2], ['Sunday', 5.7]].map(([l, d]) => hb(l, d, 7, `${d} kg`)).join('')}</div></div>
     <div class="panel"><h2>Guest feedback</h2><p>Guests scan a code after paying. Complaints reach you before they reach a public review.</p>${[['Food', 4.6], ['Service', 4.1], ['Waiting time', 3.7]].map(([l, d]) => hb(l, d, 5, `${d} of 5`)).join('')}</div>`;
   },
   access() {
-    const ks = Object.keys(VIEWS).filter(k => k !== 'access');
-    return `<h1>Who can see what</h1><p class="sub">You hold full control. Change a switch, then use “View as” at the top to see exactly what that person gets.</p><div class="panel"><table><tr><th>Section</th><th>Owner</th><th>Manager</th><th>Waiter</th></tr>${ks.map(k => `<tr><td>${VIEWS[k]}</td><td><input type="checkbox" checked disabled aria-label="Owner, ${VIEWS[k]}"></td>${['manager', 'waiter'].map(r => `<td><input type="checkbox" data-perm="${r}.${k}" ${perms[r][k] ? 'checked' : ''} aria-label="${r}, ${VIEWS[k]}"></td>`).join('')}</tr>`).join('')}<tr><td>Access settings</td><td><input type="checkbox" checked disabled aria-label="Owner, access settings"></td><td>Owner only</td><td>Owner only</td></tr></table></div>
+    const ks = Object.keys(VIEWS).filter(k => k !== 'access'), rl = { manager: 'Manager', captain: 'Captain', waiter: 'Waiter' };
+    return `<h1>Who can see what</h1><p class="sub">You hold full control. Change a switch, then use “View as” at the top to see exactly what that person gets.</p><div class="panel scroll"><table><tr><th>Section</th><th>Owner</th>${Object.values(rl).map(r => `<th>${r}</th>`).join('')}</tr>${ks.map(k => `<tr><td>${VIEWS[k]}</td><td><input type="checkbox" checked disabled aria-label="Owner, ${VIEWS[k]}"></td>${Object.keys(rl).map(r => `<td><input type="checkbox" data-perm="${r}.${k}" ${perms[r][k] ? 'checked' : ''} aria-label="${rl[r]}, ${VIEWS[k]}"></td>`).join('')}</tr>`).join('')}<tr><td>Access</td><td><input type="checkbox" checked disabled aria-label="Owner, access"></td><td colspan="3">Owner only</td></tr></table></div>
     <div class="panel"><h2>How it fits your restaurant</h2><p>Planned setup. Nothing in this demo is connected to a real camera or a real Petpooja account.</p><div class="flow"><div><h3>Your CCTV</h3><p>The cameras you already have, read over your own LAN or WiFi.</p></div><div><h3>Petpooja stays</h3><p>Billing, reports and waiter order entry do not change. Orders are read from it.</p></div><div><h3>Your own server</h3><p>A private server matches staff, tables and orders, and decides when to alert.</p></div><div><h3>Phone and laptop</h3><p>iPhone, Android and any browser. Each person sees only their role.</p></div></div></div>
     <div class="panel"><h2>What we left out on purpose</h2><p style="margin:0">No QR ordering and no replacement billing. Waiters verify every order, as you prefer.</p></div>`;
   },
@@ -105,7 +113,8 @@ const PAGES = {
 
 function renderSheet() {
   const el = $('#sheet'), s = ui.sheet; el.hidden = !s; if (!s) return;
-  if (s.table) {
+  if (s.office) morph(el, `<button class="x" data-close aria-label="Close">×</button>${office.sheets[s.office](s.arg)}`);
+  else if (s.table) {
     const T = sim.table(s.table), d = sim.occupied(T), st = [['seated', 'Guests seated'], ['menu', 'Menu given'], ['ordered', 'Order entered in Petpooja'], ['served', 'Food served'], ['billed', 'Bill paid']];
     morph(el, `<button class="x" data-close aria-label="Close">×</button><h2>Table ${T.id}${d ? `, ${mins(seatedFor(T))}` : ''}</h2><p>${STAGE_TEXT[T.stage]}. ${sim.waiterOf(T).name} looks after this table.</p>${d ? `<h3>This visit</h3><ol class="steps">${st.map(([k, l]) => `<li class="${T.times[k] ? 'd' : ''}">${l}<span>${T.times[k] ? clock(T.times[k]) : ''}</span></li>`).join('')}</ol>` : ''}${T.order ? `<h3>KOT ${T.order.kot}, entered by ${T.order.by}</h3>${T.order.items.map(i => `<div class="bill"><span>${i.qty} × ${i.name}</span><span>${rs(i.qty * i.rate)}</span></div>`).join('')}<div class="bill t"><span>Total</span><span>${rs(T.order.total)}</span></div>` : ''}`);
   } else {
@@ -119,9 +128,12 @@ function renderFeeds() {
 }
 function render() {
   const live = ui.view === 'live' || ui.view === 'cameras';
-  $('#clock').textContent = clock(sim.t);
+  $('#clock').textContent = ui.speed === 1 && !tour.on ? clock(sim.t).replace(' ', `:${String(Math.floor(sim.t % 60)).padStart(2, '0')} `) : clock(sim.t);
   const open = sim.alerts.filter(a => visible(a) && a.level !== 'info' && !a.resolved).length;
-  morph($('#nav'), Object.keys(VIEWS).filter(k => can(k) && (k !== 'access' || ui.role === 'owner')).map(k => `<button data-view="${k}" ${ui.view === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 22 22" aria-hidden="true">${ICON[k]}</svg><span>${k === 'live' ? 'Floor' : VIEWS[k]}</span>${k === 'alerts' && open ? `<i>${open}</i>` : ''}</button>`).join(''));
+  const btn = (k, main) => { const n = k === 'alerts' ? open : ui.role === 'waiter' ? 0 : office.badge(k); return `<button data-view="${k}" class="${main ? 'main' : ''}" ${ui.view === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 22 22" aria-hidden="true">${ICON[k]}</svg><span>${VIEWS[k]}</span>${n ? `<i>${n}</i>` : ''}</button>`; };
+  const seen = Object.keys(VIEWS).filter(k => can(k) && (k !== 'access' || ui.role === 'owner')), top = seen.length < 6 ? seen : seen.filter(k => MAIN.includes(k));
+  morph($('#nav'), Object.entries(GROUPS).map(([g, l]) => { const v = l.filter(k => seen.includes(k)); return v.length ? `<h2>${g}</h2>${v.map(k => btn(k, top.includes(k))).join('')}` : ''; }).join('') + (top.length < seen.length ? `<button data-more class="main more"><svg viewBox="0 0 22 22" aria-hidden="true">${ICON.more}</svg><span>${ui.more ? 'Close' : 'More'}</span></button>` : ''));
+  if (ui.view === 'live') morph($('#floors'), ['owner', 'manager'].includes(ui.role) ? Object.entries(FLOORS).map(([k, l]) => `<button data-floor="${k}" aria-pressed="${ui.floor === k}">${l}</button>`).join('') : '');
   if (live) { renderLive(); renderFeeds(); } else morph($('#page'), PAGES[ui.view]());
   renderSheet();
 }
@@ -129,23 +141,27 @@ function go(view) {
   if (!can(view)) view = Object.keys(VIEWS).find(can) || 'alerts';
   const changed = ui.view !== view; ui.view = view; const live = view === 'live' || view === 'cameras';
   $('#live').hidden = !live; $('#page').hidden = live; const st = $('#stage'); st.classList.toggle('cctv', view === 'cameras'); st.classList.remove('solo');
-  if (scene) { scene.solo = null; scene.setMode(view === 'cameras' ? 'cctv' : 'floor'); if (live) scene.resize(); }
+  $('#nav').classList.remove('open'); ui.more = false;
+  if (!['owner', 'manager'].includes(ui.role)) ui.floor = 'floor'; st.classList.toggle('upstairs', ui.floor !== 'floor');
+  if (scene) { scene.solo = null; scene.setMode(view === 'cameras' ? 'cctv' : ui.floor); if (live) scene.resize(); }
   if (view === 'cameras') $('#intro').hidden = true;
   if (changed) $('#main').scrollTop = 0; render();
 }
 function controls() {
   $('#pause').innerHTML = ui.paused ? '<svg viewBox="0 0 16 16"><path d="M4 2v12l10-6z" fill="currentColor"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M3 2h3.500v12H3zM9.500 2H13v12H9.500z" fill="currentColor"/></svg>';
   $('#pause').setAttribute('aria-label', ui.paused ? 'Resume simulation' : 'Pause simulation');
-  document.querySelectorAll('#speed button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.speed === ui.speed));
+  document.querySelectorAll('#speed button').forEach(b => b.setAttribute('aria-pressed', !tour.on && +b.dataset.speed === ui.speed));
 }
 function open(sheet) {
-  ui.sheet = sheet; renderSheet(); if (!scene || ui.view !== 'live') return;
+  ui.sheet = sheet; renderSheet(); if (!scene || ui.view !== 'live' || ui.floor !== 'floor') return;
   const p = sheet.table ? sim.table(sheet.table) : sim.person(sheet.staff); scene.focus(p.x, p.z);
 }
-function setRole(r) { ui.role = r; $('#role').value = r; ui.sheet = null; go(r === 'waiter' ? 'tables' : ui.view); }
+function setRole(r) { ui.role = r; $('#role').value = r; ui.sheet = null; go(r === 'waiter' ? 'tables' : r === 'captain' ? 'captain' : ui.view); }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.act) { office.act(d.act); return render(); }
+  if (d.floor) { ui.floor = d.floor; ui.sheet = null; return go('live'); } if ('more' in d) { ui.more = $('#nav').classList.toggle('open'); return render(); }
   if (d.view) { ui.sheet = null; go(d.view); } else if (d.table) open({ table: +d.table }); else if (d.staff) open({ staff: d.staff });
   else if (d.nudge) { sim.nudge(d.nudge); render(); } else if (d.break) { sim.setBreak(d.break, !sim.person(d.break).onBreak); render(); }
   else if ('close' in d) { ui.sheet = null; renderSheet(); } else if (d.filter) { ui.filter = d.filter; render(); } else if (d.day) { ui.day = d.day; render(); }
@@ -156,17 +172,18 @@ document.addEventListener('click', e => {
   else if (d.tour) tour[d.tour]();
 });
 document.addEventListener('input', e => {
-  const d = e.target.dataset; if (d.rule) sim.rules[d.rule] = +e.target.value; else if (d.push) push[d.push] = e.target.checked;
+  const d = e.target.dataset; if (d.dish) office.dish(d.dish, e.target.checked); else if ('cash' in d) office.cash(e.target.value); else if (d.rule) sim.rules[d.rule] = +e.target.value; else if (d.push) push[d.push] = e.target.checked;
   else if (d.perm) { const [r, k] = d.perm.split('.'); perms[r][k] = e.target.checked; } else if (e.target.id === 'role') return setRole(e.target.value); else return; render();
 });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (ui.sheet) { ui.sheet = null; renderSheet(); } else if (tour.on) tour.exit(); });
 
 // Banner notifications: on phones always, on laptops when the phone panel is not on screen.
 let lastToast = 0;
+function toast(html, max = 2) { const t = document.createElement('div'); t.innerHTML = html; const n = t.firstElementChild; $('#toasts').prepend(n); [...$('#toasts').children].slice(max).forEach(x => x.remove()); setTimeout(() => n.remove(), 4200); }
 sim.on(a => {
   const small = innerWidth < 900; if (!visible(a) || a.kind === 'order' || sim.skipping || (!small && ['live', 'cameras'].includes(ui.view))) return;
   if (a.level === 'info' && ((small && ui.sheet) || performance.now() - lastToast < 2500)) return; lastToast = performance.now();
-  const t = document.createElement('div'); t.innerHTML = note(a, false); const n = t.firstElementChild; $('#toasts').prepend(n); [...$('#toasts').children].slice(small ? 1 : 2).forEach(x => x.remove()); setTimeout(() => n.remove(), 4200);
+  toast(note(a, false), small ? 1 : 2);
   if (a.level === 'crit' && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(120);
 });
 
@@ -174,21 +191,25 @@ sim.on(a => {
 const tour = {
   on: false, i: 0,
   steps: [
-    { t: 'Your whole floor on one screen', p: 'Green rings mean staff are working. Every table shows how long guests have been seated. The line at the top tells you if anything needs you.', in() { go('live'); scene?.home(); }, spot: '.livehead', ms: 8000 },
-    { t: 'Guests walk in', p: () => `A group of four is heading to table ${tour.T.id}. The camera notices them sit down and the timer starts by itself.`, in() { const T = tour.T = sim.freeTable(); T.held = true; sim.spawn(T.id, 4); scene?.focus(T.x, T.z); }, until: () => tour.T.times.seated, speed: 2, ms: 6000 },
-    { t: 'Menu given, and you know it', p: 'As soon as a waiter reaches the table with the menu, your phone gets a notification. If nobody comes within 4 minutes, you get a warning instead.', until: () => tour.T.times.menu, speed: 2, spot: '#phone', ms: 7000 },
-    { t: 'The waiter still takes the order', p: 'Orders are entered in Petpooja exactly as today. The system reads the order and links it to the table.', in() { ui.sheet = { table: tour.T.id }; scene?.focus(tour.T.x, tour.T.z); }, until: () => tour.T.times.ordered, speed: 4, spot: '#sheet', ms: 7500 },
-    { t: 'Food served', p: 'We are speeding up the cooking time. When the plates reach the table, you get a notification with how long it took.', in() { ui.sheet = null; }, spot: '#phone', until: () => tour.T.times.served, speed: 12, ms: 6500 },
-    { t: 'Someone is standing idle', p: 'Karthik has had no task for 5 minutes. You did not have to watch a camera to find out. The alert also says if a table is waiting.', in() { sim.forceIdle('karthik'); const k = sim.person('karthik'); scene?.focus(k.home[0], k.home[1] + 1); }, until: () => sim.alerts.some(a => a.staff === 'karthik' && !a.resolved), speed: 2, spot: '#phone', ms: 8500 },
-    { t: 'One tap gets them moving', p: 'A nudge goes to Karthik’s phone. Watch Karthik leave the station and head for a table. The alert closes by itself.', in() { sim.nudge('karthik'); }, until: () => sim.person('karthik').state === 'working', speed: 1, ms: 7500 },
+    { t: 'Your whole floor on one screen', p: 'Green rings mean staff are working. Every table shows how long guests have been seated. The line at the top tells you if anything needs you.', in() { ui.floor = 'floor'; go('live'); scene?.home(); }, spot: '.livehead', ms: 8000 },
+    { t: 'Guests walk in', p: () => `A group of four is heading to table ${tour.T.id}. The camera notices them sit down and the timer starts by itself.`, in() { const T = tour.T = sim.freeTable(); T.held = true; sim.spawn(T.id, 4); scene?.focus(T.x, T.z); }, until: () => tour.T.times.seated, speed: 13, ms: 6000 },
+    { t: 'Menu given, and you know it', p: 'As soon as a waiter reaches the table with the menu, your phone gets a notification. If nobody comes within 4 minutes, you get a warning instead.', until: () => tour.T.times.menu, speed: 18, spot: '#phone', ms: 7000 },
+    { t: 'The captain takes the order', p: 'Captains enter orders in Petpooja exactly as today. The system reads the order and links it to the table.', in() { ui.sheet = { table: tour.T.id }; scene?.focus(tour.T.x, tour.T.z); }, until: () => tour.T.times.ordered, speed: 45, spot: '#sheet', ms: 7500 },
+    { t: 'Food served', p: 'We are speeding up the cooking time. When the plates reach the table, you get a notification with how long it took.', in() { ui.sheet = null; }, spot: '#phone', until: () => tour.T.times.served, speed: 160, ms: 6500 },
+    { t: 'Someone is standing idle', p: 'Karthik is on the phone and has had no task for 5 minutes. You did not have to watch a camera to find out. The alert also says if a table is waiting.', in() { sim.forceIdle('karthik'); const k = sim.person('karthik'); scene?.focus(k.home[0], k.home[1] + 1); }, until: () => sim.alerts.some(a => a.staff === 'karthik' && !a.resolved), speed: 14, spot: '#phone', ms: 8500 },
+    { t: 'One tap gets them moving', p: 'A nudge goes to Karthik’s phone. Watch Karthik leave the station and head for a table. The alert closes by itself.', in() { sim.nudge('karthik'); }, until: () => sim.person('karthik').state === 'working', speed: 8, ms: 7500 },
     { t: 'The same cameras, now doing the watching', p: 'Your existing CCTV feeds, with each staff member marked as working or idle. Tap a feed to enlarge it.', in() { go('cameras'); }, ms: 8500 },
     { t: 'How long has each table been seated?', p: 'Every table on one timeline, with menu, order and food marked. Anything past your limit turns red.', in() { go('tables'); }, ms: 8000 },
-    { t: 'The full shift for every person', p: 'Green is working, yellow is idle. Breaks are separate, so the numbers stay fair when you talk to your team.', in() { go('staff'); }, ms: 8000 },
+    { t: 'Upstairs is your whole office', p: 'Store room, purchases, payroll, accounts and the camera room. Tap any room to open its work.', in() { ui.floor = 'office'; go('live'); scene?.home(); }, ms: 9000 },
+    { t: 'Every bill in one list', p: 'Rent, samosas, vegetables, gas and electricity, with due dates. Overdue bills are marked so nothing is missed.', in() { ui.floor = 'floor'; go('bills'); }, ms: 8000 },
+    { t: 'Payroll from real attendance', p: 'Days worked, overtime, advances and deductions add up to each salary. Tap a day to correct it, then print the payslip.', in() { go('payroll'); }, ms: 8500 },
+    { t: 'Stock that counts itself', p: 'Each dish sold takes its ingredients out of stock. When something runs low, one tap buys more and adds the bill.', in() { go('stock'); }, ms: 7500 },
+    { t: 'Your real profit', p: 'Petpooja sales minus rent, salaries, ingredients and every other bill. Always up to date.', in() { go('accounts'); }, ms: 8000 },
     { t: 'You control who sees what', p: 'You are the super admin. Switch off a section for the manager or waiters and it disappears for them.', in() { go('access'); }, ms: 7500 },
-    { t: 'This is what a waiter sees', p: 'Only Meena’s own tables and alerts. No cameras, no staff records, no sales.', in() { setRole('waiter'); }, spot: '#nav', ms: 7500 },
-    { t: 'Now try it yourself', p: 'Tap a table, send a nudge, change the alert limits, or switch roles at the top. The restaurant keeps running.', in() { setRole('owner'); go('live'); scene?.home(); }, last: true, ms: 0 },
+    { t: 'This is what a waiter sees', p: 'Only Divya’s own tables and alerts. No cameras, no staff records, no sales.', in() { setRole('waiter'); }, spot: '#nav', ms: 7500 },
+    { t: 'Now try it yourself', p: 'Open a room, send an order from the captain pad, or switch roles at the top. The restaurant keeps running in real time.', in() { setRole('owner'); ui.floor = 'building'; go('live'); scene?.home(); }, last: true, ms: 0 },
   ],
-  start() { this.on = true; document.body.classList.add('touring'); this.keep = [ui.speed, ui.role]; ui.paused = false; ui.sheet = null; if (ui.role !== 'owner') setRole('owner'); Object.assign(push, { idle: true, menu: true, served: true }); $('#intro').hidden = true; this.i = -1; this.next(); },
+  start() { this.on = true; document.body.classList.add('touring'); this.keep = [ui.speed, ui.role]; ui.paused = false; ui.sheet = null; if (ui.role !== 'owner') setRole('owner'); Object.assign(push, { idle: true, menu: true, served: true }); $('#intro').hidden = true; controls(); this.i = -1; this.next(); },
   next() {
     const c = this.steps[this.i]; if (c) { if (c.until && !c.until()) { sim.skipping = true; sim.skipUntil(c.until); sim.skipping = false; } c.out?.(); }
     document.querySelectorAll('.spot').forEach(n => n.classList.remove('spot'));
@@ -202,15 +223,21 @@ const tour = {
   },
   hold() { this.held = !this.held; this.draw(); },
   tick(ms) { const s = this.steps[this.i]; if (s.last || this.held) return; this.ms += ms; if (this.ms >= s.ms && (!s.until || s.until())) this.next(); else this.draw(); },
-  speed() { const s = this.steps[this.i]; return s.until && !s.until() ? s.speed || 1 : 1; },
-  exit() { this.on = this.held = false; document.body.classList.remove('touring'); if (this.T) this.T.held = false; $('#tour').hidden = true; document.querySelectorAll('.spot').forEach(n => n.classList.remove('spot')); if (ui.role !== 'owner') setRole('owner'); render(); },
+  speed() { const s = this.steps[this.i]; return s.until && !s.until() ? s.speed || 8 : 8; },
+  exit() { this.on = this.held = false; document.body.classList.remove('touring'); if (this.T) this.T.held = false; $('#tour').hidden = true; controls(); document.querySelectorAll('.spot').forEach(n => n.classList.remove('spot')); if (ui.role !== 'owner') setRole('owner'); render(); },
 };
 
 // 3D stage
 let CAMS = [];
 const tags = new Map();
 function tag(key, data) { let e = tags.get(key); if (!e) { e = document.createElement('button'); e.dataset[data[0]] = data[1]; $('#labels').append(e); tags.set(key, e); } return e; }
+let ROOMS = [];
+function placeRooms(text) {
+  for (const r of ROOMS) { let e = tags.get(`r${r.id}`); if (!e) { e = document.createElement('button'); e.className = 'tag room'; e.dataset.view = r.view; $('#labels').append(e); tags.set(`r${r.id}`, e); }
+    e.hidden = ui.floor === 'floor' || (ui.floor === 'building' && scene.w < 640) || !can(r.view); if (e.hidden) continue; if (text) morph(e, `<b>${r.name}</b><span>${office.room(r.id)}</span>`); const [a, b] = scene.project(r.x, (ui.floor === 'building' ? 8.5 : 0) + 1.9, r.z); e.style.transform = `translate(${a.toFixed(1)}px,${b.toFixed(1)}px) translate(-50%,-100%)`; }
+}
 function placeTags(text) {
+  placeRooms(text); if (ui.floor !== 'floor') return;
   const put = (e, x, y, z) => { const [a, b] = scene.project(x, y, z); e.style.transform = `translate(${a.toFixed(1)}px,${b.toFixed(1)}px) translate(-50%,-100%)`; };
   for (const T of sim.tables) { const e = tag(`t${T.id}`, ['table', T.id]); if (text) { const c = `tag ${tone(T)}`; if (e.className !== c) e.className = c; const h = `<b>T${T.id}</b>${sim.occupied(T) ? mins(seatedFor(T)) : T.stage === 'dirty' ? 'Cleaning' : 'Free'}`; if (e._h !== h) e.innerHTML = e._h = h; } put(e, T.x, 1.15, T.z); }
   for (const s of crew()) { const e = tag(s.id, ['staff', s.id]), bad = s.state === 'idle' && s.flag; if (text) { e.className = `tag who ${bad ? 'idle' : s.state === 'idle' ? 'rest' : ''}`; e.textContent = bad ? `${s.name}, idle ${mins(idleFor(s))}` : s.name; } put(e, s.x, bad ? 2.5 : 2.1, s.z); }
@@ -218,7 +245,7 @@ function placeTags(text) {
 let last = performance.now(), uiAt = 0;
 function frame(now) {
   const real = Math.min(0.1, (now - last) / 1000); last = now;
-  const sp = ui.paused ? 0 : tour.on ? tour.speed() : ui.speed; if (sp) sim.advance(real * RATE * sp);
+  const sp = ui.paused ? 0 : tour.on ? tour.speed() : ui.speed; sim.walk = sp <= 1 ? 1.15 : sp < 15 ? 0.15 : 0.2; if (sp) sim.advance(real * sp);
   const text = now - uiAt > 250; if (text) { const d = now - uiAt; uiAt = now; render(); if (tour.on) tour.tick(Math.min(d, 400)); }
   if (scene && (ui.view === 'live' || ui.view === 'cameras')) { scene.sync(real, sp, tone); scene.render(real); if (ui.view === 'live') placeTags(text); }
   requestAnimationFrame(frame);
@@ -226,7 +253,8 @@ function frame(now) {
 $('#legend').innerHTML = '<span class="ok"><i></i>On track</span><span class="wait"><i></i>Needs service</span><span class="over"><i></i>Too long</span><span class="free"><i></i>Free</span>';
 controls(); render(); requestAnimationFrame(frame);
 try {
-  const m = await import('./scene.js'); CAMS = m.CAMS; scene = new m.FloorScene($('#gl'), $('#overlay'), sim); scene.setMode(ui.view === 'cameras' ? 'cctv' : 'floor');
+  const m = await import('./scene.js'); CAMS = m.CAMS; ROOMS = m.ROOMS; scene = await m.FloorScene.create($('#gl'), $('#overlay'), sim, p => { $('#loadbar').style.width = `${p * 100}%`; }); scene.setMode(ui.view === 'cameras' ? 'cctv' : ui.floor); if (tour.on) tour.steps[tour.i].in?.();
 } catch (err) { console.error('3D view unavailable:', err); $('#stage').classList.add('nogl'); }
+$('#loading').remove();
 if (new URLSearchParams(location.search).has('demo')) tour.start();
-window.__fw = { sim, ui, tour, go, setRole };
+window.__fw = { sim, ui, tour, go, setRole, get scene() { return scene; } };
