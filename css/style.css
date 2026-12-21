@@ -143,3 +143,9 @@ nav{flex-direction:row;border:0;border-top:1px solid var(--line);padding:4px 4px
 #live>.side{display:contents}.seen{max-height:none;order:3}#live .phone{order:5}.crew{order:4}.camstrip{order:2;margin:0 -12px;padding:0 12px 2px}
 #stage{height:auto;min-height:0;aspect-ratio:16/9}.camacts{display:none}.camtile{flex-basis:140px}
 }
+.camtile.wallbtn{background:#123528;display:grid;place-content:center;justify-items:center;gap:2px;text-align:center}.camtile.wallbtn b,.camtile.wallbtn span{position:static;background:none;padding:0}.camtile.wallbtn span{color:#cfe3d8}
+.camtile.wallbtn svg{width:26px;height:26px;fill:none;stroke:#3ddc97;stroke-width:1.6;stroke-linejoin:round}#stage.wallmode #cam{cursor:pointer}
+.camlist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:3px}.camlist button{width:100%;display:flex;justify-content:space-between;gap:8px;text-align:left;padding:6px 9px;border-radius:8px;background:var(--bg);font-size:13px}
+.camlist button:hover{background:var(--leaf2)}.camlist b{font-weight:600;white-space:nowrap}.camlist span{color:var(--ink2);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.camlist .warn span{color:#8c1d0d;font-weight:600}
+@media(max-width:899px){#stage.wallmode{aspect-ratio:var(--wall,16/9)}#stage .camacts{display:flex;top:auto;bottom:6px;right:6px}#stage .camacts .chip{min-height:30px;padding:0 9px;font-size:12px}#stage .camacts #camphoto{display:none}}
+.camacts .chip{position:static;white-space:nowrap}

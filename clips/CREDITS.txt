@@ -1,10 +1,17 @@
 Camera clips: free stock video from Mixkit (https://mixkit.co), used under the
 Mixkit Stock Video Free License (https://mixkit.co/license/#videoFree).
-Resized to 960x540 and shortened for this demo.
+Resized to 960x540, shortened, and given a CCTV look (15 fps, faded colour,
+grain, dark corners) for this demo.
 
 hall.mp4     Mixkit 4385  "Customers in a minimalist style restaurant"
 table4.mp4   Mixkit 43998 "Lunch between a man and a woman"
 table7.mp4   Mixkit 24405 "Waiter taking customer order in the restaurant"
 table9.mp4   Mixkit 24406 "Couple in the cafe talking to the waiter"
+table12.mp4  Mixkit 4794  "Students in a cafeteria discussing an assignment"
+party.mp4    Mixkit 4195  "Classically styled restaurant"
+achall.mp4   Mixkit 29050 "Empty restaurant with nice lighting"
+lobby.mp4    Mixkit 4043  "A busy elegant bar" (slowed down)
+billing.mp4  Mixkit 15914 "Woman pays cashier with credit card in shop"
 kitchen.mp4  Mixkit 15875 "Professional chefs work in restaurant kitchen"
 counter.mp4  Mixkit 44019 "A table being served pizza by a waiter"
+outside.mp4  Mixkit 4350  "Urban coffee shop"

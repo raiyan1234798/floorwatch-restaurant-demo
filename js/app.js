@@ -19,9 +19,9 @@ const ICON = {
 const VIEWS = { today: 'Today', all: 'All features', live: 'Live cameras', cameras: 'Clips & photos', waste: 'Food waste', tables: 'Tables', staff: 'Staff', alerts: 'Alerts', captain: 'Take order', kitchen: 'Kitchen', billing: 'Billing', bookings: 'Bookings', menu: 'Menu', stock: 'Stock', bills: 'Bills to pay', payroll: 'Salary', accounts: 'Profit', insights: 'Reports', access: 'Users' };
 // Six sections; each opens its pages as tabs
 const GROUPS = { today: ['Home', ['today', 'all']], live: ['Floor', ['live', 'cameras', 'waste', 'tables', 'staff']], captain: ['Billing', ['captain', 'kitchen', 'billing', 'bookings']], accounts: ['Office', ['bills', 'stock', 'payroll', 'accounts', 'menu', 'insights']], alerts: ['Settings', ['alerts', 'access']] };
-const DESC = { today: 'Work to do now', live: 'Real camera, checked by AI', cameras: 'Saved videos and photos', waste: 'Food left on plates', tables: 'How long guests sit', staff: 'Who is working, who is not', alerts: 'Messages and time limits', captain: 'For a table or parcel', kitchen: 'Food cooking now', billing: 'UPI, cash or card. Print bill', bookings: 'Guests who booked a table', menu: 'Price, cost, on or off', stock: 'What is left. Buy more', bills: 'Rent, samosa, gas, current', payroll: 'Days worked and payslip', accounts: 'Sales minus spending', insights: 'Guests, staff need, waste', access: 'Who can see what' };
+const DESC = { today: 'Work to do now', live: 'CCTV cameras, checked by AI', cameras: 'Saved videos and photos', waste: 'Food left on plates', tables: 'How long guests sit', staff: 'Who is working, who is not', alerts: 'Messages and time limits', captain: 'For a table or parcel', kitchen: 'Food cooking now', billing: 'UPI, cash or card. Print bill', bookings: 'Guests who booked a table', menu: 'Price, cost, on or off', stock: 'What is left. Buy more', bills: 'Rent, samosa, gas, current', payroll: 'Days worked and payslip', accounts: 'Sales minus spending', insights: 'Guests, staff need, waste', access: 'Who can see what' };
 const HELP = {
-  today: ['Read the list', 'Tap the green button', 'The work is done'], live: ['Tap a camera below', 'Boxes show guests, staff and plates', 'Tap Save clip to keep a video'], cameras: ['Videos are saved when something is wrong', 'Tap play to watch', 'Tap Download to keep it'], waste: ['The camera checks each plate', 'See how much food was left', 'See which dish is wasted most'], tables: ['Long bar means long sitting', 'Red means too long', 'Tap a table to see its order'],
+  today: ['Read the list', 'Tap the green button', 'The work is done'], live: ['Watch all cameras live', 'Tap a camera to make it big', 'Boxes show guests, staff and plates'], cameras: ['Videos are saved when something is wrong', 'Tap play to watch', 'Tap Download to keep it'], waste: ['The camera checks each plate', 'See how much food was left', 'See which dish is wasted most'], tables: ['Long bar means long sitting', 'Red means too long', 'Tap a table to see its order'],
   staff: ['Green is working', 'Yellow is not working', 'Tap Call to send them to work'], alerts: ['Read the messages', 'Move the line to set the minutes', 'Switch messages on or off'], captain: ['Pick a table or Parcel', 'Tap the dishes', 'Tap Send to kitchen'], kitchen: ['See the new orders', 'Cook the food', 'Tap Food ready'], billing: ['Tap Make bill', 'Tap UPI, Cash or Card', 'Tap Print'],
   bookings: ['Type the name and guests', 'Tap Add booking', 'When they come, tap Seat now'], menu: ['See price and cost', 'Dish finished? Switch it off', 'Switch it on again later'], stock: ['Red means low', 'Tap Buy', 'The bill goes to Bills to pay'], bills: ['Red button means late', 'Tap Pay after you pay', 'Add a new bill on this page'], payroll: ['Tap a day to change it', 'P is present, A is absent', 'Tap Pay to see the payslip'],
   accounts: ['See the sales', 'See the spending', 'What is left is your profit'], insights: ['See numbers for today', 'Pick Normal, Festival or Event', 'See how many staff you need'], access: ['Find the page name', 'Switch it on or off', 'Use Login as to check it'],
@@ -84,9 +84,16 @@ function renderSummary() {
   morph($('#summary'), `<b>${working} of ${c.length}</b> staff working, <b>${occ.length} of 12</b> tables full. ${extra}`);
 }
 function renderSeen() {
-  if (!cams) return; const c = cams.cams[cams.active], k = c.count || {}, ev = camLog.slice(0, 4);
+  if (!cams) return;
+  if (cams.mode === 'wall') {
+    const C = cams.cams, tot = k => C.reduce((a, c) => a + ((c.count || {})[k] || 0), 0), bad = c => ['waiting', 'left', 'idle'].includes(c.stage);
+    return morph($('#seen'), `<h2>What the cameras see</h2><p class="camnow"><b>All ${C.length} cameras, live</b>${cams.ready ? 'The AI checks every camera in turn' : cams.failed ? 'AI check is off on this device' : 'Starting the AI check…'}</p><div class="counts">${[['Guests', tot('guests')], ['Staff', tot('staff')], ['Plates', tot('plates')], ['Need you', C.filter(bad).length]].map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join('')}</div>
+    <ul class="camlist">${C.map(c => `<li><button data-camsel="${c.i}" class="${bad(c) ? 'warn' : ''}"><b>${String(c.i + 1).padStart(2, '0')} ${c.name}</b><span>${cams.short(c)}</span></button></li>`).join('')}</ul>
+    <div class="camacts2"><button class="btn" data-camclip>${cams.recording ? 'Recording…' : 'Save 6 sec clip'}</button><button class="btn alt" data-view="cameras">Clips (${cams.clips.length})</button></div>`);
+  }
+  const c = cams.cams[cams.active], k = c.count || {}, ev = camLog.slice(0, 4);
   const rows = c.kind === 'kitchen' ? [['Cooks seen', k.staff || 0]] : c.kind === 'counter' ? [['Staff seen', k.staff || 0]] : [['Guests', k.guests || 0], ['Staff', k.staff || 0], ['Plates', k.plates || 0], ['Cups', k.cups || 0]];
-  morph($('#seen'), `<h2>What the camera sees</h2><p class="camnow"><b>${c.name}</b> ${cams.ready ? cams.say(c) : cams.failed ? 'Camera check is off on this device' : 'Starting…'}</p><div class="counts">${rows.map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join('')}</div>${c.waste != null && c.kind !== 'kitchen' ? `<p class="wastenow"><span>Food left on plates</span><b>about ${c.waste}%</b><small>${WASTE(c.waste)}</small></p>` : ''}
+  morph($('#seen'), `<h2>What the camera sees</h2><p class="camnow"><b>CAM ${String(c.i + 1).padStart(2, '0')} ${c.name}</b> ${cams.ready ? cams.say(c) : cams.failed ? 'Camera check is off on this device' : 'Starting…'}</p><div class="counts">${rows.map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join('')}</div>${c.waste != null && c.kind !== 'kitchen' ? `<p class="wastenow"><span>Food left on plates</span><b>about ${c.waste}%</b><small>${WASTE(c.waste)}</small></p>` : ''}
   <div class="camacts2"><button class="btn" data-camclip>${cams.recording ? 'Recording…' : 'Save 6 sec clip'}</button><button class="btn alt" data-view="cameras">Clips (${cams.clips.length})</button></div>${ev.length ? `<h3>Camera saw</h3><ul class="camlog">${ev.map(e => `<li data-k="${e.at}" class="${e.level}">${e.img ? `<img src="${e.img}" alt="">` : ''}<span>${e.text}<small>${new Date(e.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</small></span></li>`).join('')}</ul>` : ''}`);
 }
 function renderLive() {
@@ -214,6 +221,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if ('help' in d) { help = !help; try { localStorage.setItem('floorwatch-help', help ? 'on' : 'off'); } catch { /* storage blocked */ } return render(); }
   if (d.act) { office.act(d.act); return render(); }
+  if (d.camsel) { cams?.select(+d.camsel); return render(); }
   if ('camclip' in d) { cams?.clip('Saved by you'); return render(); }
   if (d.view) { ui.sheet = null; go(d.view); } else if (d.table) open({ table: +d.table }); else if (d.staff) open({ staff: d.staff });
   else if (d.nudge) { sim.nudge(d.nudge); render(); } else if (d.break) { sim.setBreak(d.break, !sim.person(d.break).onBreak); render(); }
@@ -243,7 +251,8 @@ sim.on(a => {
 const tour = {
   on: false, i: 0,
   steps: [
-    { t: 'Live cameras', p: 'Real camera video. The AI finds guests, staff and plates. Green box is a guest. Yellow box is staff.', in() { go('live'); cams?.select(0); }, spot: '#stage', ms: 9000 },
+    { t: 'All your CCTV cameras', p: 'All 12 cameras play live, with date and time, like your CCTV screen. The AI checks every camera.', in() { go('live'); cams?.wall(); }, spot: '#stage', ms: 9000 },
+    { t: 'One camera, big', p: 'Tap any camera to make it big. Green box is a guest. Yellow box is staff. The timer shows how long they are there.', in() { go('live'); cams?.select(0); }, spot: '#stage', ms: 8500 },
     { t: 'Table stage from the camera', p: 'Table 4: the camera sees food on the table, so it says Eating. It also guesses how much food is left.', in() { go('live'); cams?.select(1); }, spot: '#seen', ms: 9000 },
     { t: 'Guests come in', p: () => `Four guests go to table ${tour.T.id}. The time starts when they sit.`, in() { const T = tour.T = sim.freeTable(); T.held = true; sim.spawn(T.id, 4); go('tables'); }, until: () => tour.T.times.seated, speed: 13, ms: 6000 },
     { t: 'Menu given', p: 'You get a message on your phone. If the menu is late, you get a warning.', until: () => tour.T.times.menu, speed: 18, spot: '#phone', ms: 7000 },
@@ -269,7 +278,7 @@ const tour = {
     const c = this.steps[this.i]; if (c) { if (c.until && !c.until()) { sim.skipping = true; sim.skipUntil(c.until); sim.skipping = false; } c.out?.(); }
     document.querySelectorAll('.spot').forEach(n => n.classList.remove('spot'));
     const s = this.steps[++this.i]; if (!s) return this.exit();
-    this.ms = 0; if (this.T && this.i > 7) this.T.held = false; s.in?.(); render(); if (s.spot) $(s.spot)?.classList.add('spot'); $('#tour').hidden = false;
+    this.ms = 0; if (this.T && this.i > 8) this.T.held = false; s.in?.(); render(); if (s.spot) $(s.spot)?.classList.add('spot'); $('#tour').hidden = false;
     if (innerWidth < 900 && ui.view === 'live') $('#main').scrollTop = 0; this.draw();
   },
   draw() {
