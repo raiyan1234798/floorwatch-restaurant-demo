@@ -86,13 +86,13 @@ function renderSummary() {
 function renderSeen() {
   if (!cams) return;
   if (cams.mode === 'wall') {
-    const C = cams.cams, tot = k => C.reduce((a, c) => a + ((c.count || {})[k] || 0), 0), bad = c => ['waiting', 'left', 'idle'].includes(c.stage);
+    const C = cams.cams, tot = k => C.reduce((a, c) => a + ((c.count || {})[k] || 0), 0), bad = c => ['waiting', 'left'].includes(c.stage) || (c.stage === 'off' && c.kind === 'kitchen');
     return morph($('#seen'), `<h2>What the cameras see</h2><p class="camnow"><b>All ${C.length} cameras, live</b>${cams.ready ? 'The AI checks every camera in turn' : cams.failed ? 'AI check is off on this device' : 'Starting the AI check…'}</p><div class="counts">${[['Guests', tot('guests')], ['Staff', tot('staff')], ['Plates', tot('plates')], ['Need you', C.filter(bad).length]].map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join('')}</div>
     <ul class="camlist">${C.map(c => `<li><button data-camsel="${c.i}" class="${bad(c) ? 'warn' : ''}"><b>${String(c.i + 1).padStart(2, '0')} ${c.name}</b><span>${cams.short(c)}</span></button></li>`).join('')}</ul>
     <div class="camacts2"><button class="btn" data-camclip>${cams.recording ? 'Recording…' : 'Save 6 sec clip'}</button><button class="btn alt" data-view="cameras">Clips (${cams.clips.length})</button></div>`);
   }
   const c = cams.cams[cams.active], k = c.count || {}, ev = camLog.slice(0, 4);
-  const rows = c.kind === 'kitchen' ? [['Cooks seen', k.staff || 0]] : c.kind === 'counter' ? [['Staff seen', k.staff || 0]] : [['Guests', k.guests || 0], ['Staff', k.staff || 0], ['Plates', k.plates || 0], ['Cups', k.cups || 0]];
+  const rows = c.kind === 'kitchen' ? [['Cooks seen', k.staff || 0]] : c.kind === 'counter' || c.kind === 'billing' ? [['Staff seen', k.staff || 0]] : [['Guests', k.guests || 0], ['Staff', k.staff || 0], ['Plates', k.plates || 0], ['Cups', k.cups || 0]];
   morph($('#seen'), `<h2>What the camera sees</h2><p class="camnow"><b>CAM ${String(c.i + 1).padStart(2, '0')} ${c.name}</b> ${cams.ready ? cams.say(c) : cams.failed ? 'Camera check is off on this device' : 'Starting…'}</p><div class="counts">${rows.map(([l, v]) => `<div><strong>${v}</strong><span>${l}</span></div>`).join('')}</div>${c.waste != null && c.kind !== 'kitchen' ? `<p class="wastenow"><span>Food left on plates</span><b>about ${c.waste}%</b><small>${WASTE(c.waste)}</small></p>` : ''}
   <div class="camacts2"><button class="btn" data-camclip>${cams.recording ? 'Recording…' : 'Save 6 sec clip'}</button><button class="btn alt" data-view="cameras">Clips (${cams.clips.length})</button></div>${ev.length ? `<h3>Camera saw</h3><ul class="camlog">${ev.map(e => `<li data-k="${e.at}" class="${e.level}">${e.img ? `<img src="${e.img}" alt="">` : ''}<span>${e.text}<small>${new Date(e.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</small></span></li>`).join('')}</ul>` : ''}`);
 }
@@ -251,7 +251,7 @@ sim.on(a => {
 const tour = {
   on: false, i: 0,
   steps: [
-    { t: 'All your CCTV cameras', p: 'All 12 cameras play live, with date and time, like your CCTV screen. The AI checks every camera.', in() { go('live'); cams?.wall(); }, spot: '#stage', ms: 9000 },
+    { t: 'All your CCTV cameras', p: 'All 12 cameras play live with date and time, like your CCTV screen: halls, tables, tea and sweets counters, tiffin and biryani kitchen, billing.', in() { go('live'); cams?.wall(); }, spot: '#stage', ms: 9000 },
     { t: 'One camera, big', p: 'Tap any camera to make it big. Green box is a guest. Yellow box is staff. The timer shows how long they are there.', in() { go('live'); cams?.select(0); }, spot: '#stage', ms: 8500 },
     { t: 'Table stage from the camera', p: 'Table 4: the camera sees food on the table, so it says Eating. It also guesses how much food is left.', in() { go('live'); cams?.select(1); }, spot: '#seen', ms: 9000 },
     { t: 'Guests come in', p: () => `Four guests go to table ${tour.T.id}. The time starts when they sit.`, in() { const T = tour.T = sim.freeTable(); T.held = true; sim.spawn(T.id, 4); go('tables'); }, until: () => tour.T.times.seated, speed: 13, ms: 6000 },

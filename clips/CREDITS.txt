@@ -1,17 +1,23 @@
-Camera clips: free stock video from Mixkit (https://mixkit.co), used under the
-Mixkit Stock Video Free License (https://mixkit.co/license/#videoFree).
-Resized to 960x540, shortened, and given a CCTV look (15 fps, faded colour,
-grain, dark corners) for this demo.
+Camera clips for the demo. Each is resized to 960x540, shortened, and given a
+CCTV look (15 fps, faded colour, grain, dark corners).
 
+From Mixkit (https://mixkit.co), Mixkit Stock Video Free License (https://mixkit.co/license/#videoFree):
 hall.mp4     Mixkit 4385  "Customers in a minimalist style restaurant"
 table4.mp4   Mixkit 43998 "Lunch between a man and a woman"
 table7.mp4   Mixkit 24405 "Waiter taking customer order in the restaurant"
-table9.mp4   Mixkit 24406 "Couple in the cafe talking to the waiter"
 table12.mp4  Mixkit 4794  "Students in a cafeteria discussing an assignment"
-party.mp4    Mixkit 4195  "Classically styled restaurant"
 achall.mp4   Mixkit 29050 "Empty restaurant with nice lighting"
-lobby.mp4    Mixkit 4043  "A busy elegant bar" (slowed down)
 billing.mp4  Mixkit 15914 "Woman pays cashier with credit card in shop"
-kitchen.mp4  Mixkit 15875 "Professional chefs work in restaurant kitchen"
-counter.mp4  Mixkit 44019 "A table being served pizza by a waiter"
-outside.mp4  Mixkit 4350  "Urban coffee shop"
+
+From Coverr (https://coverr.co), Coverr License (https://coverr.co/license):
+meals.mp4    "Street food" (coverr-street-food-5165)
+tea.mp4      "Making chai tea in India" (coverr-making-chai-tea-in-india-8095)
+snacks.mp4   "Street food sellers" (coverr-street-food-sellers-7529)
+tiffin.mp4   "Cooking food in metallic pots" (coverr-cooking-food-in-metallic-pots-3585)
+
+From Wikimedia Commons:
+sweets.mp4   "Jalebi being prepared, Bangalore" by Subhashish Panigrahi, CC BY-SA 3.0
+             https://commons.wikimedia.org/wiki/File:Jalebi_being_prepared,_Bangalore.webm
+             This changed version (sweets.mp4) is shared under CC BY-SA 3.0 too.
+biryani.mp4  "Outdoor Biryani Cooking - Chendua - North 24 Parganas" by Biswarup Ganguly, CC BY 3.0
+             https://commons.wikimedia.org/wiki/File:Outdoor_Biryani_Cooking_-_Chendua_-_North_24_Parganas_20180107163051.webm

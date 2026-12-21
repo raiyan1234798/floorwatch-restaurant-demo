@@ -7,15 +7,15 @@ export const CAMS = [
   { id: 'hall', name: 'Main hall', src: 'hall', kind: 'hall', roi: [0.3, 0.05, 0.45, 0.6] },
   { id: 't4', name: 'Table 4', src: 'table4', kind: 'table' },
   { id: 't7', name: 'Table 7', src: 'table7', kind: 'table' },
-  { id: 't9', name: 'Table 9', src: 'table9', kind: 'table' },
-  { id: 't12', name: 'Table 12', src: 'table12', kind: 'table' },
-  { id: 'party', name: 'Party hall', src: 'party', kind: 'hall' },
+  { id: 'family', name: 'Family hall', src: 'table12', kind: 'table' },
   { id: 'ac', name: 'AC hall', src: 'achall', kind: 'hall' },
-  { id: 'lobby', name: 'Front counter', src: 'lobby', kind: 'hall' },
+  { id: 'meals', name: 'Meals serving', src: 'meals', kind: 'counter', on: 'Meals being served', off: 'No one serving' },
+  { id: 'tea', name: 'Tea counter', src: 'tea', kind: 'counter', on: 'Tea master working', off: 'No one at the tea counter' },
+  { id: 'snacks', name: 'Snacks counter', src: 'snacks', kind: 'kitchen', on: 'Frying snacks', off: 'No one at the snacks counter' },
+  { id: 'sweets', name: 'Sweets counter', src: 'sweets', kind: 'kitchen', on: 'Making jalebi', off: 'No one at the sweets counter' },
+  { id: 'tiffin', name: 'Tiffin kitchen', src: 'tiffin', kind: 'kitchen', on: 'Idli steaming', off: 'No cook seen' },
+  { id: 'biryani', name: 'Biryani kitchen', src: 'biryani', kind: 'kitchen', on: 'Biryani cooking', off: 'No cook seen' },
   { id: 'billing', name: 'Billing counter', src: 'billing', kind: 'billing' },
-  { id: 'kitchen', name: 'Kitchen', src: 'kitchen', kind: 'kitchen' },
-  { id: 'pass', name: 'Food pass', src: 'counter', kind: 'counter' },
-  { id: 'outside', name: 'Outside seating', src: 'outside', kind: 'outside' },
 ];
 
 const FOOD = new Set(['pizza', 'sandwich', 'cake', 'hot dog', 'donut', 'broccoli', 'carrot', 'banana', 'apple', 'orange']);
@@ -33,9 +33,10 @@ const stamp = d => `${p2(d.getDate())}-${p2(d.getMonth() + 1)}-${d.getFullYear()
 
 export function createCams(root, { onEvent = () => {}, onClip = () => {} } = {}) {
   const canvas = root.querySelector('#cam'), g = canvas.getContext('2d'), note = root.querySelector('#camnote'), strip = document.querySelector('#camstrip');
+  const mo = document.createElement('canvas'); mo.width = 32; mo.height = 18; const mg = mo.getContext('2d', { willReadFrequently: true });
   const det = document.createElement('canvas'); det.width = 640; det.height = 360; const dg = det.getContext('2d', { willReadFrequently: true });
   const small = () => innerWidth < 900;
-  const cams = CAMS.map((c, i) => ({ ...c, i, tracks: [], next: 1, count: {}, stage: { kitchen: 'cooking', counter: 'empty', billing: 'nobill', outside: 'quiet' }[c.kind] || 'free', want: null, wantAt: 0, waste: null, staffAt: false, checked: 0, cool: {} }));
+  const cams = CAMS.map((c, i) => ({ ...c, i, tracks: [], next: 1, count: {}, stage: { kitchen: 'on', counter: 'off', billing: 'nobill', outside: 'quiet' }[c.kind] || 'free', want: null, wantAt: 0, waste: null, staffAt: false, checked: 0, cool: {} }));
   const S = { cams, active: 0, mode: 'wall', visible: false, ready: false, failed: false, detector: null, clips: [], photos: [], recording: false, fps: 0, layout: null };
 
   // Camera tiles. Each holds the real <video>; clips start at different points so the wall looks live.
@@ -93,9 +94,12 @@ export function createCams(root, { onEvent = () => {}, onClip = () => {} } = {})
     const v = c.video; if (v.readyState < 2 || !v.videoWidth) return;
     const W = v.videoWidth, H = v.videoHeight, r = c.roi || [0, 0, 1, 1];
     dg.drawImage(v, r[0] * W, r[1] * H, r[2] * W, r[3] * H, 0, 0, 640, 360);
+    // Movement: hands, ladles and steam move even when a person is only partly in view.
+    mg.drawImage(det, 0, 0, 32, 18); const px = mg.getImageData(0, 0, 32, 18).data, gray = new Uint8Array(576); for (let j = 0; j < 576; j++) gray[j] = (px[j * 4] + px[j * 4 + 1] + px[j * 4 + 2]) / 3;
+    if (c.prev) { let d = 0; for (let j = 0; j < 576; j++) d += Math.abs(gray[j] - c.prev[j]); c.motion = c.motion == null ? d / 576 : c.motion * 0.6 + (d / 576) * 0.4; } c.prev = gray;
     let res; try { res = S.detector.detect(det); } catch { return; }
     const now = performance.now() / 1000, found = [];
-    for (const d of res.detections) { const cat = d.categories[0], k = KIND(cat.categoryName); if (!k || (k === 'food' && cat.score < 0.55) || (k === 'person' && cat.score < 0.35) || (k === 'device' && c.kind !== 'billing')) continue; const b = d.boundingBox;
+    for (const d of res.detections) { const cat = d.categories[0], k = KIND(cat.categoryName); if (!k || (k === 'food' && cat.score < 0.55) || (k === 'device' && c.kind !== 'billing') || (!DINING(c.kind) && k !== 'person' && k !== 'device') || (k === 'person' && cat.score < (DINING(c.kind) ? 0.35 : 0.22))) continue; const b = d.boundingBox;
       found.push({ k, name: cat.categoryName, score: cat.score, b: [r[0] + (b.originX / 640) * r[2], r[1] + (b.originY / 360) * r[3], (b.width / 640) * r[2], (b.height / 360) * r[3]], px: [b.originX, b.originY, b.width, b.height] }); }
     track(c, found, now, W / H); think(c, now);
   }
@@ -127,16 +131,17 @@ export function createCams(root, { onEvent = () => {}, onClip = () => {} } = {})
     const seen = c.tracks.filter(t => t.hits >= 2), cnt = k => seen.filter(t => t.k === k || t.role === k).length;
     c.count = { guests: cnt('Guest'), staff: cnt('Staff') + cnt('Cook'), plates: cnt('plate'), cups: cnt('cup'), food: cnt('food'), tables: cnt('table'), device: cnt('device') };
     const plates = DINING(c.kind) ? seen.filter(t => t.k === 'plate' && t.left != null) : []; c.waste = plates.length ? Math.round(plates.reduce((a, t) => a + t.left, 0) / plates.length) : null;
-    const k = c.count, want = c.kind === 'kitchen' ? (k.staff ? 'cooking' : 'idle') : c.kind === 'counter' ? (k.staff ? 'carrying' : 'empty') : c.kind === 'billing' ? (k.staff + k.device ? 'paying' : 'nobill') : c.kind === 'outside' ? (k.guests ? 'outside' : 'quiet')
+    const k = c.count, want = c.kind === 'kitchen' || c.kind === 'counter' ? (k.staff || c.motion > 6 ? 'on' : 'off') : c.kind === 'billing' ? (k.staff + k.device || c.motion > 6 ? 'paying' : 'nobill') : c.kind === 'outside' ? (k.guests ? 'outside' : 'quiet')
       : k.guests && k.plates + k.food ? 'eating' : k.guests ? 'waiting' : k.plates + k.cups + k.food ? 'left' : 'free';
     c.staffAt = DINING(c.kind) && k.staff > 0 && k.guests > 0;
     if (want !== c.want) { c.want = want; c.wantAt = now; }
-    if (want !== c.stage && now - c.wantAt > 1.2) { c.stage = want; event(c, want); }
+    if (want !== c.stage && now - c.wantAt > (['off', 'nobill', 'quiet'].includes(want) ? 6 : 1.2)) { c.stage = want; event(c, want); }
     if (c.waste != null && now - c.checked > 25) { c.checked = now; wasteCheck(c, plates); }
     const s = c.tile.querySelector('span'), t = say(c); if (s.textContent !== t) s.textContent = t;
   }
-  const say = c => (!S.ready ? (S.failed ? 'Live' : 'Starting…') : c.kind === 'kitchen' ? n(c.count.staff || 0, 'cook') : c.kind === 'outside' ? n(c.count.guests || 0, 'person') + ' outside' : !DINING(c.kind) ? STAGE[c.stage] : `${STAGE[c.stage].split('.')[0]}${c.count.guests ? `, ${n(c.count.guests, 'guest')}` : ''}`);
-  const line = c => { const k = c.count; if (c.kind === 'kitchen') return `${n(k.staff || 0, 'cook')} working`; if (c.kind === 'outside') return `${n(k.guests || 0, 'person')} outside`; if (!DINING(c.kind)) return STAGE[c.stage];
+  const lab = c => (c.stage === 'on' ? c.on : c.stage === 'off' ? c.off : STAGE[c.stage]);
+  const say = c => (!S.ready ? (S.failed ? 'Live' : 'Starting…') : c.kind === 'kitchen' ? (c.stage === 'on' && c.count.staff ? `${lab(c)}, ${n(c.count.staff, 'cook')}` : lab(c)) : c.kind === 'outside' ? n(c.count.guests || 0, 'person') + ' outside' : !DINING(c.kind) ? lab(c) : `${STAGE[c.stage].split('.')[0]}${c.count.guests ? `, ${n(c.count.guests, 'guest')}` : ''}`);
+  const line = c => { const k = c.count; if (c.kind === 'kitchen') return c.stage === 'on' ? (k.staff ? `${c.on}  ·  ${n(k.staff, 'cook')} working` : `${c.on}  ·  work going on`) : c.off; if (c.kind === 'outside') return `${n(k.guests || 0, 'person')} outside`; if (!DINING(c.kind)) return lab(c);
     return [STAGE[c.stage], k.guests && n(k.guests, 'guest'), k.plates && n(k.plates, 'plate'), c.staffAt && 'waiter at table', c.waste != null && c.stage !== 'free' && `food left about ${c.waste}%`].filter(Boolean).join('  ·  '); };
 
   function snap(c, crop) {
@@ -146,8 +151,8 @@ export function createCams(root, { onEvent = () => {}, onClip = () => {} } = {})
   }
   function event(c, stage) {
     const now = performance.now() / 1000; if (now - (c.cool[stage] || -99) < 45) return; c.cool[stage] = now;
-    const text = { waiting: `${c.name}: guests are waiting for food`, eating: `${c.name}: food is on the table`, left: `${c.name}: guests left. Plates are still on the table`, free: `${c.name}: table is free`, idle: 'Kitchen: no cook seen', cooking: 'Kitchen: cooks are working', carrying: 'Food pass: food is going to a table', empty: 'Food pass: no one there', paying: 'Billing counter: customer is paying', nobill: 'Billing counter: no one there', outside: 'Outside seating: guests are outside', quiet: 'Outside seating: no one outside' }[stage];
-    const level = stage === 'waiting' || stage === 'left' || stage === 'idle' ? 'warn' : 'info';
+    const text = { waiting: `${c.name}: guests are waiting for food`, eating: `${c.name}: food is on the table`, left: `${c.name}: guests left. Plates are still on the table`, free: `${c.name}: table is free`, on: `${c.name}: ${(c.on || '').toLowerCase()}`, off: `${c.name}: ${(c.off || '').toLowerCase()}`, paying: 'Billing counter: customer is paying', nobill: 'Billing counter: no one there', outside: 'Outside seating: guests are outside', quiet: 'Outside seating: no one outside' }[stage];
+    const level = stage === 'waiting' || stage === 'left' || (stage === 'off' && c.kind === 'kitchen') ? 'warn' : 'info';
     const e = { cam: c.name, text, level, stage, at: Date.now(), img: snap(c) }; S.photos.unshift(e); S.photos.length = Math.min(S.photos.length, 24); onEvent(e);
     if (S.visible && level === 'warn' && !c.video.paused) clip(text, c);
   }
@@ -174,7 +179,7 @@ export function createCams(root, { onEvent = () => {}, onClip = () => {} } = {})
     text(ctx, stamp(new Date()), X + W - 14 * u, Y + 12 * u, fs, 'right');
     if (blink() || recording) { ctx.fillStyle = '#ff2d2d'; ctx.beginPath(); ctx.arc(X + 22 * u, Y + 22 * u + fs * 1.3, 7 * u + 1, 0, 7); ctx.fill(); }
     text(ctx, recording ? 'REC  SAVING CLIP' : 'REC', X + 36 * u, Y + 14 * u + fs * 1.3, fs * 0.8, 'left', recording ? '#ff6b6b' : '#fff');
-    if (S.ready) { const l = big ? line(c) : say(c); if (l) { const s = big ? 18 * u : (small() ? 30 : 20) * u; ctx.font = `600 ${s}px system-ui,sans-serif`; const tw = ctx.measureText(l).width + s * 1.2; ctx.fillStyle = '#000000b0'; ctx.fillRect(X + 12 * u, Y + H - s * 2.3, tw, s * 1.7); ctx.fillStyle = c.stage === 'waiting' || c.stage === 'left' || c.stage === 'idle' ? '#ffd166' : '#fff'; ctx.fillText(l, X + 12 * u + s * 0.6, Y + H - s * 1.95); } }
+    if (S.ready) { const l = big ? line(c) : say(c); if (l) { const s = big ? 18 * u : (small() ? 30 : 20) * u; ctx.font = `600 ${s}px system-ui,sans-serif`; const tw = ctx.measureText(l).width + s * 1.2; ctx.fillStyle = '#000000b0'; ctx.fillRect(X + 12 * u, Y + H - s * 2.3, tw, s * 1.7); ctx.fillStyle = c.stage === 'waiting' || c.stage === 'left' || (c.stage === 'off' && c.kind === 'kitchen') ? '#ffd166' : '#fff'; ctx.fillText(l, X + 12 * u + s * 0.6, Y + H - s * 1.95); } }
   }
 
   // The big view: one camera, or every camera as a CCTV wall sized to fit the screen.
