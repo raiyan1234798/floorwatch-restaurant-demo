@@ -1,4 +1,4 @@
-Camera clips for the demo. Each is resized to 960x540, shortened, and given a
+Camera clips for the demo. Only parts where the camera stays still are used. Each is resized to 960x540, shortened, and given a
 CCTV look (15 fps, faded colour, grain, dark corners).
 
 From Mixkit (https://mixkit.co), Mixkit Stock Video Free License (https://mixkit.co/license/#videoFree):
@@ -8,10 +8,15 @@ table7.mp4   Mixkit 24405 "Waiter taking customer order in the restaurant"
 table12.mp4  Mixkit 4794  "Students in a cafeteria discussing an assignment"
 achall.mp4   Mixkit 29050 "Empty restaurant with nice lighting"
 billing.mp4  Mixkit 15914 "Woman pays cashier with credit card in shop"
+table9.mp4   Mixkit 24406 "Couple in the cafe talking to the waiter"
+party.mp4    Mixkit 4195  "Classically styled restaurant"
+outside.mp4  Mixkit 4350  "Urban coffee shop"
 
 From Coverr (https://coverr.co), Coverr License (https://coverr.co/license):
-meals.mp4    "Street food" (coverr-street-food-5165)
-tea.mp4      "Making chai tea in India" (coverr-making-chai-tea-in-india-8095)
+meals.mp4    "Gathering in India" (coverr-gathering-in-india-5410)
+tea.mp4      "Pouring chai tea into cups" (coverr-pouring-chai-tea-into-cups-4442)
+parcel.mp4   "Street food vendor" (coverr-street-food-vendor-5478)
+kitchen.mp4  "Cooking street food" (coverr-cooking-street-food-8470)
 snacks.mp4   "Street food sellers" (coverr-street-food-sellers-7529)
 tiffin.mp4   "Cooking food in metallic pots" (coverr-cooking-food-in-metallic-pots-3585)
 
@@ -19,5 +24,3 @@ From Wikimedia Commons:
 sweets.mp4   "Jalebi being prepared, Bangalore" by Subhashish Panigrahi, CC BY-SA 3.0
              https://commons.wikimedia.org/wiki/File:Jalebi_being_prepared,_Bangalore.webm
              This changed version (sweets.mp4) is shared under CC BY-SA 3.0 too.
-biryani.mp4  "Outdoor Biryani Cooking - Chendua - North 24 Parganas" by Biswarup Ganguly, CC BY 3.0
-             https://commons.wikimedia.org/wiki/File:Outdoor_Biryani_Cooking_-_Chendua_-_North_24_Parganas_20180107163051.webm

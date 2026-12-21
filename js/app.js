@@ -251,7 +251,7 @@ sim.on(a => {
 const tour = {
   on: false, i: 0,
   steps: [
-    { t: 'All your CCTV cameras', p: 'All 12 cameras play live with date and time, like your CCTV screen: halls, tables, tea and sweets counters, tiffin and biryani kitchen, billing.', in() { go('live'); cams?.wall(); }, spot: '#stage', ms: 9000 },
+    { t: 'All your CCTV cameras', p: 'All 16 cameras play live with date and time, like your CCTV screen: halls, tables, meals hall, tea, snacks, sweets and parcel counters, kitchens, billing.', in() { go('live'); cams?.wall(); }, spot: '#stage', ms: 9000 },
     { t: 'One camera, big', p: 'Tap any camera to make it big. Green box is a guest. Yellow box is staff. The timer shows how long they are there.', in() { go('live'); cams?.select(0); }, spot: '#stage', ms: 8500 },
     { t: 'Table stage from the camera', p: 'Table 4: the camera sees food on the table, so it says Eating. It also guesses how much food is left.', in() { go('live'); cams?.select(1); }, spot: '#seen', ms: 9000 },
     { t: 'Guests come in', p: () => `Four guests go to table ${tour.T.id}. The time starts when they sit.`, in() { const T = tour.T = sim.freeTable(); T.held = true; sim.spawn(T.id, 4); go('tables'); }, until: () => tour.T.times.seated, speed: 13, ms: 6000 },

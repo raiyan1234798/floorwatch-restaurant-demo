@@ -7,15 +7,19 @@ export const CAMS = [
   { id: 'hall', name: 'Main hall', src: 'hall', kind: 'hall', roi: [0.3, 0.05, 0.45, 0.6] },
   { id: 't4', name: 'Table 4', src: 'table4', kind: 'table' },
   { id: 't7', name: 'Table 7', src: 'table7', kind: 'table' },
+  { id: 't9', name: 'Table 9', src: 'table9', kind: 'table' },
   { id: 'family', name: 'Family hall', src: 'table12', kind: 'table' },
-  { id: 'ac', name: 'AC hall', src: 'achall', kind: 'hall' },
-  { id: 'meals', name: 'Meals serving', src: 'meals', kind: 'counter', on: 'Meals being served', off: 'No one serving' },
+  { id: 'meals', name: 'Meals hall', src: 'meals', kind: 'hall' },
+  { id: 'ac', name: 'AC hall', src: 'achall', kind: 'hall', laid: true },
+  { id: 'party', name: 'Party hall', src: 'party', kind: 'hall', laid: true },
   { id: 'tea', name: 'Tea counter', src: 'tea', kind: 'counter', on: 'Tea master working', off: 'No one at the tea counter' },
   { id: 'snacks', name: 'Snacks counter', src: 'snacks', kind: 'kitchen', on: 'Frying snacks', off: 'No one at the snacks counter' },
   { id: 'sweets', name: 'Sweets counter', src: 'sweets', kind: 'kitchen', on: 'Making jalebi', off: 'No one at the sweets counter' },
+  { id: 'parcel', name: 'Parcel counter', src: 'parcel', kind: 'counter', on: 'Packing parcels', off: 'No one at the parcel counter' },
   { id: 'tiffin', name: 'Tiffin kitchen', src: 'tiffin', kind: 'kitchen', on: 'Idli steaming', off: 'No cook seen' },
-  { id: 'biryani', name: 'Biryani kitchen', src: 'biryani', kind: 'kitchen', on: 'Biryani cooking', off: 'No cook seen' },
+  { id: 'kitchen', name: 'Main kitchen', src: 'kitchen', kind: 'kitchen', on: 'Big pots on the stove', off: 'No cook seen' },
   { id: 'billing', name: 'Billing counter', src: 'billing', kind: 'billing' },
+  { id: 'outside', name: 'Outside seating', src: 'outside', kind: 'outside' },
 ];
 
 const FOOD = new Set(['pizza', 'sandwich', 'cake', 'hot dog', 'donut', 'broccoli', 'carrot', 'banana', 'apple', 'orange']);
@@ -110,7 +114,7 @@ export function createCams(root, { onEvent = () => {}, onClip = () => {} } = {})
       if (best) { best.b = best.b.map((x, j) => x * 0.45 + f.b[j] * 0.55); best.hits++; best.last = now; best.hit = true; best.name = f.name; best.px = f.px; }
       else c.tracks.push({ id: c.next++, k: f.k, name: f.name, b: f.b, px: f.px, first: now, last: now, hits: 1, hit: true });
     }
-    const keep = S.mode === 'wall' ? 3.5 : 1.2; c.tracks = c.tracks.filter(t => now - t.last < keep);
+    const keep = S.mode === 'wall' ? 4.5 : 1.2; c.tracks = c.tracks.filter(t => now - t.last < keep);
     const people = c.tracks.filter(t => t.k === 'person');
     // Staff stand: a tall box, or a head clearly above the seated guests while the feet stay in view.
     for (const t of people) { const tall = (t.b[3] / t.b[2]) / ar > 1.75, others = people.filter(o => o !== t), above = others.length && t.b[1] < Math.min(...others.map(o => o.b[1])) - 0.08 && t.b[1] + t.b[3] < 0.95 && t.b[3] > 0.5;
@@ -132,7 +136,7 @@ export function createCams(root, { onEvent = () => {}, onClip = () => {} } = {})
     c.count = { guests: cnt('Guest'), staff: cnt('Staff') + cnt('Cook'), plates: cnt('plate'), cups: cnt('cup'), food: cnt('food'), tables: cnt('table'), device: cnt('device') };
     const plates = DINING(c.kind) ? seen.filter(t => t.k === 'plate' && t.left != null) : []; c.waste = plates.length ? Math.round(plates.reduce((a, t) => a + t.left, 0) / plates.length) : null;
     const k = c.count, want = c.kind === 'kitchen' || c.kind === 'counter' ? (k.staff || c.motion > 6 ? 'on' : 'off') : c.kind === 'billing' ? (k.staff + k.device || c.motion > 6 ? 'paying' : 'nobill') : c.kind === 'outside' ? (k.guests ? 'outside' : 'quiet')
-      : k.guests && k.plates + k.food ? 'eating' : k.guests ? 'waiting' : k.plates + k.cups + k.food ? 'left' : 'free';
+      : k.guests && k.plates + k.food ? 'eating' : k.guests ? 'waiting' : k.plates + k.cups + k.food && !c.laid ? 'left' : 'free';
     c.staffAt = DINING(c.kind) && k.staff > 0 && k.guests > 0;
     if (want !== c.want) { c.want = want; c.wantAt = now; }
     if (want !== c.stage && now - c.wantAt > (['off', 'nobill', 'quiet'].includes(want) ? 6 : 1.2)) { c.stage = want; event(c, want); }
@@ -174,11 +178,12 @@ export function createCams(root, { onEvent = () => {}, onClip = () => {} } = {})
       ctx.strokeRect(x, y, w, h); if (!big) continue;
       const label = t.k === 'person' ? `${t.role} ${mmss(now - t.first)}` : t.k === 'plate' ? `Plate${t.left != null ? ` ${Math.round(t.left)}% left` : ''}` : t.k === 'cup' ? 'Cup' : t.k === 'device' ? 'Card machine' : `Food: ${t.name}`;
       ctx.font = `600 ${15 * u}px system-ui,sans-serif`; const tw = ctx.measureText(label).width + 12 * u, ty = y > Y + 24 * u ? y - 22 * u : y; ctx.fillStyle = col; ctx.fillRect(x - 1, ty, tw, 22 * u); ctx.fillStyle = '#10201a'; ctx.fillText(label, x + 6 * u, ty + 4 * u); }
-    const fs = big ? 22 * u : (small() ? 34 : 24) * u;
+    const fs = big ? 22 * u : (small() ? 30 : 24) * u;
+    const narrow = !big && small();
     text(ctx, `CAM ${p2(c.i + 1)}  ${c.name.toUpperCase()}`, X + 14 * u, Y + 12 * u, fs);
-    text(ctx, stamp(new Date()), X + W - 14 * u, Y + 12 * u, fs, 'right');
+    if (!narrow) text(ctx, stamp(new Date()), X + W - 14 * u, Y + 12 * u, fs, 'right');
     if (blink() || recording) { ctx.fillStyle = '#ff2d2d'; ctx.beginPath(); ctx.arc(X + 22 * u, Y + 22 * u + fs * 1.3, 7 * u + 1, 0, 7); ctx.fill(); }
-    text(ctx, recording ? 'REC  SAVING CLIP' : 'REC', X + 36 * u, Y + 14 * u + fs * 1.3, fs * 0.8, 'left', recording ? '#ff6b6b' : '#fff');
+    text(ctx, recording ? 'REC  SAVING CLIP' : narrow ? `REC  ${stamp(new Date())}` : 'REC', X + 36 * u, Y + 14 * u + fs * 1.3, fs * 0.8, 'left', recording ? '#ff6b6b' : '#fff');
     if (S.ready) { const l = big ? line(c) : say(c); if (l) { const s = big ? 18 * u : (small() ? 30 : 20) * u; ctx.font = `600 ${s}px system-ui,sans-serif`; const tw = ctx.measureText(l).width + s * 1.2; ctx.fillStyle = '#000000b0'; ctx.fillRect(X + 12 * u, Y + H - s * 2.3, tw, s * 1.7); ctx.fillStyle = c.stage === 'waiting' || c.stage === 'left' || (c.stage === 'off' && c.kind === 'kitchen') ? '#ffd166' : '#fff'; ctx.fillText(l, X + 12 * u + s * 0.6, Y + H - s * 1.95); } }
   }
 
