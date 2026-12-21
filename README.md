@@ -1,11 +1,12 @@
 # FloorWatch: restaurant management demo
 
-An interactive demo of a complete restaurant management system, built around a live 3D model of a two-storey restaurant.
+An interactive demo of a complete restaurant management system, built around live camera video checked by AI in the browser.
 
-Everything is simulated sample data. No real cameras, people or payments are connected.
+The camera video is free stock footage. Staff, tables, bills and money are simulated sample data. No real cameras, people or payments are connected.
 
 - **Today:** a short list of what needs attention, each with a one-tap fix
-- **Live:** 3D floor in real time, four simulated CCTV feeds, table timers, staff activity, alerts
+- **Live cameras:** six camera views. An object detector (EfficientDet-Lite2 through MediaPipe) runs in the browser and finds guests, staff, plates, cups and food, shows each table's stage, estimates food left on plates, and saves short video clips and photos. "Use my camera" runs the same check on the device camera.
+- **Food waste:** plate checks from the camera, money and weight lost, and the dishes wasted most
 - **Service:** order taking, parcels, kitchen, billing with GST and discount, bookings
 - **Office:** menu and recipe cost, stock, bills to pay, payroll with attendance, accounts
 - **Owner:** insights and access control for manager, captain and waiter
@@ -16,8 +17,8 @@ Run locally with `python3 -m http.server`, then open http://localhost:8000. Ther
 | File | Purpose |
 |---|---|
 | `js/sim.js` | Restaurant simulation and alert rules, no DOM |
-| `js/scene.js` | Three.js building, people and camera views |
+| `js/cams.js` | Camera video, object detection, tracking, table stage, food left, clips |
 | `js/office.js` | Orders, bills, stock, payroll and accounts |
 | `js/app.js` | Dashboard, roles, notifications and guided demo |
 
-Three.js r180 is bundled in `vendor/` under its MIT licence. Models are CC0, see `models/CREDITS.txt`.
+MediaPipe Tasks Vision and the EfficientDet-Lite2 model are bundled in `vendor/mediapipe/` under the Apache 2.0 licence. Video clips are from Mixkit, see `clips/CREDITS.txt`.
